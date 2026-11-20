@@ -21,7 +21,20 @@ const API = {
     this.setAuth('', null);
   },
 
+  resolveUrl(endpoint) {
+    // If running under Apache/XAMPP or PHP web server, route to api.php?action=...
+    if (window.location.port !== '3000' && (window.location.pathname.includes('Campus_mapping_System1') || window.location.pathname.endsWith('.php') || window.location.protocol === 'file:')) {
+      const clean = endpoint.replace(/^\/api\//, '');
+      const parts = clean.split('?');
+      const action = parts[0];
+      const query = parts[1] ? '&' + parts[1] : '';
+      return `api.php?action=${action}${query}`;
+    }
+    return endpoint;
+  },
+
   async request(endpoint, options = {}) {
+    const url = this.resolveUrl(endpoint);
     const headers = {
       'Content-Type': 'application/json',
       ...options.headers
@@ -32,7 +45,7 @@ const API = {
     }
 
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetch(url, {
         ...options,
         headers
       });
@@ -43,7 +56,7 @@ const API = {
       }
       return data;
     } catch (err) {
-      console.error(`API Error on ${endpoint}:`, err);
+      console.error(`API Error on ${url}:`, err);
       throw err;
     }
   },
