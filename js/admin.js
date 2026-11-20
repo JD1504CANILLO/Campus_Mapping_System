@@ -38,22 +38,16 @@ const Admin = {
       });
     }
 
-    // Quick Admin Login Button
-    const quickBtn = document.getElementById('btn-quick-admin-login');
-    if (quickBtn) {
-      quickBtn.addEventListener('click', async () => {
-        await this.handleLogin('admin@cvsu.edu.ph', 'Admin@1234');
-      });
-    }
-
     // Logout Button — redirect to login.php
     const logoutBtn = document.getElementById('btn-admin-logout');
     if (logoutBtn) {
       logoutBtn.addEventListener('click', () => {
-        API.clearAuth(); // clears cvsu_auth_token + cvsu_current_user
-        localStorage.removeItem('campus_nav_token');
-        localStorage.removeItem('campus_nav_user');
-        window.location.href = 'login.php';
+        this.showConfirmDialog(
+          'Log out?',
+          'Are you sure you want to log out of your account?',
+          () => this.confirmLogout(),
+          true
+        );
       });
     }
 
@@ -774,6 +768,13 @@ const Admin = {
   closeModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.remove('active');
+  },
+
+  confirmLogout() {
+    API.clearAuth(); // clears cvsu_auth_token + cvsu_current_user
+    localStorage.removeItem('campus_nav_token');
+    localStorage.removeItem('campus_nav_user');
+    window.location.href = 'login.php';
   },
 
   showConfirmDialog(title, message, onProceed, isDanger = true) {

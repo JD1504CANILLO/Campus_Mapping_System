@@ -16,7 +16,7 @@ CampusDB::getConnection();
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   
   <!-- System Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261120-logoutconfirm1" />
   <style>
     .admin-login-wrapper {
       min-height: 80vh;
@@ -104,20 +104,17 @@ CampusDB::getConnection();
         <form id="admin-direct-login-form" style="display: flex; flex-direction: column; gap: 14px; text-align: left;">
           <div class="route-input-group">
             <label>Administrator Email:</label>
-            <input type="email" id="admin-login-email" class="search-input" value="admin@cvsu.edu.ph" required />
+            <input type="email" id="admin-login-email" class="search-input" autocomplete="username" required />
           </div>
           <div class="route-input-group">
             <label>Password:</label>
-            <input type="password" id="admin-login-password" class="search-input" value="Admin@1234" required />
+            <input type="password" id="admin-login-password" class="search-input" autocomplete="current-password" required />
           </div>
           
           <button type="submit" class="btn btn-primary btn-block" style="padding: 12px;">
             Sign In to Admin Dashboard
           </button>
 
-          <button type="button" id="btn-quick-admin-login" class="btn btn-gold btn-block btn-sm">
-            ⚡ 1-Click Demo Login as Admin
-          </button>
         </form>
 
         <div style="margin-top: 20px; font-size: 0.8rem; color: var(--slate-500); border-top: 1px solid var(--slate-100); padding-top: 14px;">
@@ -664,7 +661,7 @@ CampusDB::getConnection();
 
   <!-- Scripts -->
   <script src="js/api.js"></script>
-  <script src="js/admin.js"></script>
+  <script src="js/admin.js?v=20261120-adminlogoutconfirm1"></script>
 
 </body>
 </html>

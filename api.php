@@ -305,6 +305,7 @@ try {
         $endLng = isset($body['end_lng']) ? (float)$body['end_lng'] : null;
         $startName = $body['start_name'] ?? 'My Location';
         $endName = $body['end_name'] ?? 'Destination';
+        $accessibleOnly = !empty($body['accessible']);
 
         if ($startLocId) {
             $l = CampusDB::queryOne('SELECT location_name, latitude, longitude FROM campus_locations WHERE location_id = ?', [(int)$startLocId]);
@@ -331,6 +332,10 @@ try {
         $waypoints = CampusDB::queryAll('SELECT * FROM campus_waypoints');
         $edges = CampusDB::queryAll('SELECT * FROM campus_edges');
 
+        if (count($waypoints) < 2 || count($edges) < 1) {
+            jsonResponse(['success' => false, 'error' => 'Campus walking paths are not configured yet. Please contact the campus administrator.'], 422);
+        }
+
         $closestStart = null; $minStart = 999999;
         $closestEnd = null; $minEnd = 999999;
 
@@ -345,6 +350,7 @@ try {
         $adj = [];
         foreach ($waypoints as $wp) { $adj[$wp['waypoint_id']] = []; }
         foreach ($edges as $e) {
+            if ($accessibleOnly && empty($e['is_accessible'])) continue;
             $u = $e['from_waypoint_id']; $v = $e['to_waypoint_id']; $w = (float)$e['distance'];
             $adj[$u][] = ['to' => $v, 'weight' => $w, 'desc' => $e['path_description']];
             $adj[$v][] = ['to' => $u, 'weight' => $w, 'desc' => $e['path_description']];
@@ -359,6 +365,11 @@ try {
 
         $sId = $closestStart['waypoint_id'];
         $eId = $closestEnd['waypoint_id'];
+
+        if ($sId === $eId) {
+            $pathWps = [$closestEnd];
+            $coords = [[$startLat, $startLng], [(float)$closestEnd['latitude'], (float)$closestEnd['longitude']], [$endLat, $endLng]];
+        } else {
         $dist[$sId] = 0;
 
         while (!empty($unvisited)) {
@@ -381,7 +392,7 @@ try {
         // Reconstruct coordinates
         $pathWps = [];
         $c = $eId;
-        if (isset($prev[$c]) || $c === $sId) {
+        if (isset($prev[$c])) {
             while ($c) {
                 foreach ($waypoints as $wp) {
                     if ($wp['waypoint_id'] == $c) { array_unshift($pathWps, $wp); break; }
@@ -390,11 +401,23 @@ try {
             }
         }
 
+        if ($sId !== $eId && !isset($prev[$eId])) {
+            jsonResponse(['success' => false, 'error' => 'No connected walking route was found. Choose another starting point or destination.'], 422);
+        }
+
+        // Snap to the connected pedestrian network to avoid straight lines
+        // cutting across buildings or lawns from facility marker coordinates.
         $coords = [[$startLat, $startLng]];
         foreach ($pathWps as $wp) {
-            $coords[] = [(float)$wp['latitude'], (float)$wp['longitude']];
+            $point = [(float)$wp['latitude'], (float)$wp['longitude']];
+            $last = end($coords);
+            if ($last[0] !== $point[0] || $last[1] !== $point[1]) $coords[] = $point;
         }
         $coords[] = [$endLat, $endLng];
+        if (count($coords) < 2) {
+            jsonResponse(['success' => false, 'error' => 'A campus walking path could not be constructed for these locations.'], 422);
+        }
+        }
 
         // Total distance
         $totalDist = 0;

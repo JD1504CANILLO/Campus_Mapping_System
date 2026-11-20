@@ -298,41 +298,6 @@ CampusDB::getConnection(); // Ensure DB is initialized
       opacity: 0.65; cursor: not-allowed; transform: none;
     }
 
-    .btn-guest {
-      width: 100%;
-      padding: 11px;
-      background: transparent;
-      color: var(--slate-600);
-      border: 1.5px dashed var(--slate-300);
-      border-radius: 10px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-      margin-top: 10px;
-      text-decoration: none;
-      display: flex; align-items: center; justify-content: center;
-      gap: 7px;
-    }
-    .btn-guest:hover {
-      border-color: var(--green-600);
-      color: var(--green-700);
-      background: var(--green-50);
-    }
-
-    /* Divider */
-    .or-divider {
-      display: flex; align-items: center; gap: 10px;
-      margin: 14px 0;
-    }
-    .or-divider hr {
-      flex: 1; border: none; border-top: 1px solid var(--slate-200);
-    }
-    .or-divider span {
-      font-size: 0.75rem; font-weight: 600;
-      color: var(--slate-400); text-transform: uppercase; letter-spacing: 0.5px;
-    }
-
     /* Error / Success alerts */
     .alert {
       padding: 11px 14px;
@@ -494,14 +459,6 @@ CampusDB::getConnection(); // Ensure DB is initialized
           </button>
         </form>
 
-        <div class="or-divider">
-          <hr /><span>or</span><hr />
-        </div>
-
-        <a href="index.php" class="btn-guest">
-          🌐 Continue as Guest Visitor (No Login)
-        </a>
-
         <div class="form-footer-note">
           🔑 <strong>Admin / Faculty</strong> — will be redirected to the Admin Portal automatically.<br>
           🎓 <strong>Students &amp; Guests</strong> — will access the Campus Navigation System.
@@ -541,7 +498,7 @@ CampusDB::getConnection(); // Ensure DB is initialized
           <div class="field-group">
             <label>Account Role</label>
             <div class="field-input-wrap">
-              <span class="field-icon">🎓</span>
+              <span class="field-icon" id="reg-role-icon" aria-hidden="true">🎓</span>
               <select id="reg-role" class="role-select">
                 <option value="student">Student</option>
                 <option value="guest">Campus Visitor / Guest</option>
@@ -582,6 +539,17 @@ CampusDB::getConnection(); // Ensure DB is initialized
   }
 
   // ── Tab toggling ──────────────────────────────────────────────────────
+  const accountRoleSelect = document.getElementById('reg-role');
+  const accountRoleIcon = document.getElementById('reg-role-icon');
+  if (accountRoleSelect && accountRoleIcon) {
+    const roleIcons = { student: '🎓', guest: '🧳', faculty: '👩‍🏫' };
+    const updateAccountRoleIcon = () => {
+      accountRoleIcon.textContent = roleIcons[accountRoleSelect.value] || '🎓';
+    };
+    accountRoleSelect.addEventListener('change', updateAccountRoleIcon);
+    updateAccountRoleIcon();
+  }
+
   function showTab(tab) {
     document.getElementById('section-login').style.display    = tab === 'login'    ? 'block' : 'none';
     document.getElementById('section-register').style.display = tab === 'register' ? 'block' : 'none';

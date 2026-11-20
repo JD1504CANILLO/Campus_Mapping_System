@@ -4,6 +4,7 @@ const Navigation = {
   currentRoute: null,
   activeStart: null, // { id, name, lat, lng }
   activeEnd: null,   // { id, name, lat, lng }
+  lastExternalRouteRequestAt: 0,
 
   init() {
     this.bindEvents();
@@ -54,8 +55,8 @@ const Navigation = {
     if (window.App) {
       window.App.switchTab('map');
     }
-    // Auto calculate if start is already set
-    if (this.activeStart || document.getElementById('route-start-select')?.value) {
+    // Auto calculate when both valid endpoints are selected.
+    if (document.getElementById('route-start-select')?.value && select?.value) {
       this.calculateRoute();
     }
   },
@@ -65,15 +66,25 @@ const Navigation = {
     const endSelect = document.getElementById('route-end-select');
     if (!startSelect || !endSelect) return;
 
-    const tmpVal = startSelect.value;
-    startSelect.value = endSelect.value;
-    endSelect.value = tmpVal;
+    if (!endSelect.value) {
+      window.App.notify('Choose a destination before swapping route points.', 'warning');
+      return;
+    }
 
-    const tmpObj = this.activeStart;
-    this.activeStart = this.activeEnd;
-    this.activeEnd = tmpObj;
+    const previousStart = startSelect.value;
+    const previousDestination = endSelect.value;
+    const matchingStartOption = Array.from(startSelect.options).find(option => option.value === previousDestination);
+    const matchingEndOption = Array.from(endSelect.options).find(option => option.value === previousStart);
 
-    if (this.activeStart && this.activeEnd) {
+    if (!matchingStartOption || !matchingEndOption) {
+      window.App.notify('This route point cannot be swapped. Select a campus facility as the starting point.', 'warning');
+      return;
+    }
+
+    startSelect.value = previousDestination;
+    endSelect.value = previousStart;
+
+    if (startSelect.value && endSelect.value) {
       this.calculateRoute();
     }
   },
@@ -81,8 +92,6 @@ const Navigation = {
   async calculateRoute() {
     const startSelect = document.getElementById('route-start-select');
     const endSelect = document.getElementById('route-end-select');
-    const accessibleCheck = document.getElementById('route-accessible-toggle');
-
     if (!endSelect || !endSelect.value) {
       window.App.notify('Please select a destination building or facility.', 'warning');
       return;
@@ -90,13 +99,26 @@ const Navigation = {
 
     const startVal = startSelect ? startSelect.value : 'gps';
     const endVal = endSelect.value;
-    const isAccessible = accessibleCheck ? accessibleCheck.checked : false;
+    if (startVal !== 'gps' && startVal === endVal) {
+      window.App.notify('Choose a different starting point and destination.', 'warning');
+      return;
+    }
 
-    const payload = {
-      accessible: isAccessible
-    };
+    const payload = {};
 
     if (startVal === 'gps') {
+      if (!GPS.hasFreshFix()) {
+        window.App.setLoading(true, 'Getting your current location...');
+        const gpsPosition = await new Promise((resolve, reject) => {
+          GPS.getCurrentLocation(resolve, reject, { timeout: 30000, maxAccuracy: 1000 });
+        }).catch(error => {
+          window.App.setLoading(false);
+          window.App.notify(`${error} Select a campus starting point if GPS is unavailable.`, 'warning');
+          return null;
+        });
+        if (!gpsPosition) return;
+        window.App.setLoading(false);
+      }
       payload.start_lat = GPS.currentLat;
       payload.start_lng = GPS.currentLng;
       payload.start_name = 'My Location (GPS)';
@@ -107,22 +129,92 @@ const Navigation = {
     payload.end_location_id = Number(endVal);
 
     try {
-      window.App.setLoading(true, 'Calculating optimal campus walking route...');
-      const response = await API.calculateRoute(payload);
+      window.App.setLoading(true, 'Finding the best road route...');
+      let response;
+      const startLocation = startVal === 'gps'
+        ? { location_name: 'My Current Location (GPS)', latitude: GPS.currentLat, longitude: GPS.currentLng }
+        : window.App.locations.find(location => String(location.location_id) === String(startVal));
+      const endLocation = window.App.locations.find(location => String(location.location_id) === String(endVal));
+      if (startLocation && endLocation) {
+        response = await this.requestOpenStreetMapRoadRoute(startLocation, endLocation);
+      }
+      if (!response) response = await API.calculateRoute(payload);
 
       if (!response.success || !response.route) {
         throw new Error(response.error || 'Unable to calculate route.');
+      }
+
+      if (response.route.coordinates?.length < 2) {
+        throw new Error('A road route could not be found between these locations.');
       }
 
       this.currentRoute = response.route;
       this.renderRouteResult(response.route);
       CampusMap.drawRoute(response.route.coordinates);
 
-      window.App.notify(`Route found: ${response.route.distance}m (${response.route.estimated_time} min walking)`, 'success');
+      window.App.notify(`Road route found: ${response.route.distance}m (${response.route.estimated_time} min driving).`, 'success');
     } catch (err) {
       window.App.notify(err.message, 'error');
     } finally {
       window.App.setLoading(false);
+    }
+  },
+
+  async requestOpenStreetMapRoadRoute(start, end) {
+    const waitMs = Math.max(0, 1000 - (Date.now() - this.lastExternalRouteRequestAt));
+    if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
+    this.lastExternalRouteRequestAt = Date.now();
+
+    const coordinates = `${Number(start.longitude)},${Number(start.latitude)};${Number(end.longitude)},${Number(end.latitude)}`;
+    const url = `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=true`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+
+    try {
+      const response = await fetch(url, { signal: controller.signal, mode: 'cors' });
+      if (!response.ok) throw new Error(`Road route service returned ${response.status}.`);
+      const data = await response.json();
+      const route = data.routes?.[0];
+      const line = route?.geometry?.coordinates;
+      if (data.code !== 'Ok' || !Array.isArray(line) || line.length < 2) {
+        throw new Error('No mapped road route was returned for these locations.');
+      }
+
+      CampusMap.map?.attributionControl?.addAttribution('Road routes &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> | Routing by <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a>');
+      const instructions = (route.legs || []).flatMap(leg => leg.steps || [])
+        .map(step => {
+          const road = step.name ? ` on ${step.name}` : '';
+          const type = step.maneuver?.type;
+          const modifier = step.maneuver?.modifier;
+          const maneuver = type === 'turn' ? `Turn ${modifier || ''}`.trim()
+            : type === 'arrive' ? 'Arrive'
+            : type === 'depart' ? 'Start'
+            : type === 'roundabout' || type === 'rotary' ? 'Enter the roundabout'
+            : type === 'merge' ? 'Merge'
+            : type === 'fork' ? `Keep ${modifier || 'to the road'}`
+            : 'Continue';
+          return `${maneuver}${road}`;
+        })
+        .filter((step, index, all) => step && (index === 0 || step !== all[index - 1]));
+
+      return {
+        success: true,
+        route: {
+          start_name: start.location_name,
+          end_name: end.location_name,
+          distance: Math.round(route.distance),
+          estimated_time: Math.max(1, Math.ceil(route.duration / 60)),
+          instructions: instructions.length ? instructions : [`Drive to ${end.location_name}.`],
+          coordinates: line.map(([lng, lat]) => [lat, lng]),
+          travel_mode: 'Driving',
+          routing_source: 'OpenStreetMap road routing'
+        }
+      };
+    } catch (error) {
+      console.warn('OSM road route unavailable:', error);
+      throw new Error('A mapped road route is unavailable for these locations. Please try again or choose another destination.');
+    } finally {
+      clearTimeout(timeout);
     }
   },
 
@@ -134,7 +226,7 @@ const Navigation = {
 
     document.getElementById('route-result-distance').textContent = `${route.distance}m`;
     document.getElementById('route-result-time').textContent = `${route.estimated_time} min`;
-    document.getElementById('route-result-accessible').textContent = route.is_accessible ? '♿ Accessible' : 'Standard';
+    document.getElementById('route-result-accessible').textContent = route.travel_mode || 'Driving';
 
     // Populate turn-by-turn steps
     const stepsList = document.getElementById('route-steps-container');
@@ -157,13 +249,30 @@ const Navigation = {
 
   clearRoute() {
     this.currentRoute = null;
-    CampusMap.clearRoute();
+    this.activeStart = null;
+    this.activeEnd = null;
+    if (CampusMap) CampusMap.clearRoute();
     GPS.stopSimulation();
+
+    const startSelect = document.getElementById('route-start-select');
+    const endSelect = document.getElementById('route-end-select');
+    if (startSelect) startSelect.value = 'gps';
+    if (endSelect) endSelect.value = '';
 
     const resultBox = document.getElementById('route-result-card');
     if (resultBox) resultBox.style.display = 'none';
 
-    window.App.notify('Route cleared from map.', 'info');
+    const progressRow = document.getElementById('simulation-progress-row');
+    const progressBar = document.getElementById('simulation-progress-bar');
+    const progressLabel = document.getElementById('simulation-progress-label');
+    if (progressRow) progressRow.style.display = 'none';
+    if (progressBar) progressBar.style.width = '0%';
+    if (progressLabel) progressLabel.textContent = 'Progress: 0%';
+
+    const stepsList = document.getElementById('route-steps-container');
+    if (stepsList) stepsList.innerHTML = '';
+
+    if (window.App) window.App.notify('Route cleared from map.', 'info');
   },
 
   startWalkSimulation() {

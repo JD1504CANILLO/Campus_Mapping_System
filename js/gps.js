@@ -1,9 +1,13 @@
 // GPS & Campus Geolocation Simulator Manager
 
 const GPS = {
-  currentLat: 14.240650, // Default to Main Gate
-  currentLng: 120.978600,
-  accuracy: 10,
+  currentLat: null,
+  currentLng: null,
+  accuracy: null,
+  lastFixAt: null,
+  lastPosition: null,
+  bestAccuracy: Infinity,
+  bestPosition: null,
   watchId: null,
   isTracking: false,
   isSimulating: false,
@@ -15,7 +19,7 @@ const GPS = {
   },
 
   // Get real live GPS location
-  getCurrentLocation(successCallback, errorCallback) {
+  getCurrentLocation(successCallback, errorCallback, options = {}) {
     if (!navigator.geolocation) {
       if (errorCallback) errorCallback('GPS Geolocation is not supported by your browser.');
       return;
@@ -23,12 +27,18 @@ const GPS = {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (!Number.isFinite(position.coords.latitude) || !Number.isFinite(position.coords.longitude)) {
+          if (errorCallback) errorCallback('The device returned an invalid location. Please try again.');
+          return;
+        }
         this.currentLat = position.coords.latitude;
         this.currentLng = position.coords.longitude;
         this.accuracy = position.coords.accuracy;
+        this.lastFixAt = position.timestamp || Date.now();
+        this.lastPosition = position;
 
         CampusMap.updateUserLocation(this.currentLat, this.currentLng, this.accuracy);
-        CampusMap.flyToLocation(this.currentLat, this.currentLng, 19);
+        CampusMap.flyToLocation(this.currentLat, this.currentLng, this.getLocationZoom(this.accuracy));
 
         if (successCallback) {
           successCallback({
@@ -42,13 +52,13 @@ const GPS = {
         let msg = 'Unable to acquire GPS signal.';
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            msg = 'GPS permission denied. Using Campus Simulator location.';
+            msg = 'Location permission was denied. Allow location access in your browser to use My GPS.';
             break;
           case error.POSITION_UNAVAILABLE:
-            msg = 'GPS position unavailable. Using Campus Simulator location.';
+            msg = 'Your device could not determine its location. Try again outdoors or check device location settings.';
             break;
           case error.TIMEOUT:
-            msg = 'GPS request timed out. Using Campus Simulator location.';
+            msg = 'Location request timed out. Please try again.';
             break;
         }
         console.warn(msg);
@@ -56,14 +66,19 @@ const GPS = {
       },
       {
         enableHighAccuracy: true,
-        timeout: 10000,
+        timeout: options.timeout || 30000,
         maximumAge: 0
       }
     );
   },
 
+  getLocationZoom(accuracy) {
+    if (CampusMap?.map) return CampusMap.map.getZoom();
+    return 18;
+  },
+
   // Toggle continuous GPS tracking
-  toggleTracking(onUpdate) {
+  toggleTracking(onUpdate, onError) {
     if (this.isTracking) {
       if (this.watchId !== null) {
         navigator.geolocation.clearWatch(this.watchId);
@@ -73,19 +88,87 @@ const GPS = {
       return false;
     } else {
       if (!navigator.geolocation) return false;
+      this.bestAccuracy = Infinity;
+      this.bestPosition = null;
       this.watchId = navigator.geolocation.watchPosition(
         (pos) => {
+          const nextAccuracy = pos.coords.accuracy;
+          const currentFixIsFresh = this.hasFreshFix(15000);
+          if (!Number.isFinite(pos.coords.latitude) || !Number.isFinite(pos.coords.longitude) || !Number.isFinite(nextAccuracy)) {
+            if (onError) onError('The device returned an invalid location. Please try again.');
+            return;
+          }
+          const ageMs = Date.now() - (pos.timestamp || Date.now());
+          // Ignore stale or very rough readings until the browser can deliver a better fix.
+          if (ageMs > 30000) return;
+          if (currentFixIsFresh && nextAccuracy > this.accuracy + 15 && nextAccuracy > 100) return;
+          if (nextAccuracy < this.bestAccuracy) {
+            this.bestAccuracy = nextAccuracy;
+            this.bestPosition = pos;
+          }
           this.currentLat = pos.coords.latitude;
           this.currentLng = pos.coords.longitude;
-          CampusMap.updateUserLocation(this.currentLat, this.currentLng);
-          if (onUpdate) onUpdate(this.currentLat, this.currentLng);
+          this.accuracy = nextAccuracy;
+          this.lastFixAt = pos.timestamp || Date.now();
+          this.lastPosition = pos;
+          CampusMap.updateUserLocation(this.currentLat, this.currentLng, this.accuracy);
+          if (window.App && nextAccuracy > 100) window.App.setGpsAccuracyStatus(nextAccuracy);
+          if (onUpdate) onUpdate(this.currentLat, this.currentLng, {
+            accepted: true,
+            accurateForRouting: nextAccuracy <= 100,
+            accuracy: nextAccuracy,
+            ageMs
+          });
         },
-        (err) => console.warn('WatchPosition error:', err),
-        { enableHighAccuracy: true }
+        (err) => {
+          let message = 'Live location update failed.';
+          if (err.code === err.PERMISSION_DENIED) message = 'Location permission was denied.';
+          else if (err.code === err.POSITION_UNAVAILABLE) message = 'Device location is unavailable.';
+          else if (err.code === err.TIMEOUT) message = 'Waiting for a GPS fix timed out.';
+          console.warn(message, err);
+          if (onError) onError(message);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 }
       );
       this.isTracking = true;
       return true;
     }
+  },
+
+  stopTracking() {
+    if (this.watchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(this.watchId);
+    }
+    this.watchId = null;
+    this.isTracking = false;
+    this.clearCurrentLocation();
+  },
+
+  useBestPosition() {
+    const pos = this.bestPosition;
+    if (!pos) return null;
+    this.currentLat = pos.coords.latitude;
+    this.currentLng = pos.coords.longitude;
+    this.accuracy = pos.coords.accuracy;
+    this.lastFixAt = pos.timestamp || Date.now();
+    this.lastPosition = pos;
+    CampusMap.updateUserLocation(this.currentLat, this.currentLng, this.accuracy);
+    CampusMap.flyToLocation(this.currentLat, this.currentLng, this.getLocationZoom(this.accuracy));
+    if (window.App) {
+      window.App.setGpsAccuracyStatus(this.accuracy);
+    }
+    return { lat: this.currentLat, lng: this.currentLng, accuracy: this.accuracy };
+  },
+
+  clearCurrentLocation() {
+    this.currentLat = null;
+    this.currentLng = null;
+    this.accuracy = null;
+    this.lastFixAt = null;
+    this.lastPosition = null;
+    this.bestAccuracy = Infinity;
+    this.bestPosition = null;
+    if (window.CampusMap) CampusMap.clearUserLocation();
   },
 
   // Set mock/simulated location to a landmark
@@ -93,6 +176,10 @@ const GPS = {
     this.stopSimulation();
     this.currentLat = lat;
     this.currentLng = lng;
+    this.accuracy = null;
+    this.lastFixAt = null;
+    this.lastPosition = null;
+    this.bestAccuracy = Infinity;
 
     CampusMap.updateUserLocation(lat, lng);
     CampusMap.flyToLocation(lat, lng, 19);
@@ -137,6 +224,9 @@ const GPS = {
       const point = finePoints[currentIndex];
       this.currentLat = point[0];
       this.currentLng = point[1];
+      this.accuracy = null;
+      this.lastFixAt = null;
+      this.lastPosition = null;
 
       CampusMap.updateUserLocation(point[0], point[1]);
 
@@ -159,6 +249,12 @@ const GPS = {
       this.simulationInterval = null;
     }
     this.isSimulating = false;
+  },
+
+  hasFreshFix(maxAgeMs = 30000, maxAccuracy = 100) {
+    return Number.isFinite(this.currentLat) && Number.isFinite(this.currentLng) &&
+      Number.isFinite(this.lastFixAt) && Date.now() - this.lastFixAt <= maxAgeMs &&
+      Number.isFinite(this.accuracy) && this.accuracy <= maxAccuracy;
   }
 };
 

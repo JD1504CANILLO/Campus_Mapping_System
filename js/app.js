@@ -115,15 +115,50 @@ const App = {
     const myLocBtn = document.getElementById('btn-map-my-location');
     if (myLocBtn) {
       myLocBtn.addEventListener('click', () => {
-        GPS.getCurrentLocation(
-          (pos) => {
-            this.notify('Acquired GPS position!', 'success');
-          },
-          (err) => {
-            this.notify(`${err} Defaulted to Main Entrance.`, 'info');
-            GPS.setSimulatedLocation(14.240650, 120.978600, 'Main Gate');
+        if (GPS.isTracking) {
+          GPS.stopTracking();
+          myLocBtn.classList.remove('active');
+          myLocBtn.title = 'Center on my GPS Location';
+          this.notify('Live location stopped.', 'info');
+          return;
+        }
+
+        if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+          this.notify('My GPS needs a secure HTTPS connection (or localhost) and browser location permission.', 'warning');
+          return;
+        }
+
+        GPS.clearCurrentLocation();
+        let centeredOnFix = false;
+        GPS.toggleTracking((lat, lng, fix) => {
+          const accuracy = Math.round(fix?.accuracy || GPS.accuracy || 0);
+          myLocBtn.title = `Live location accuracy: about ${accuracy} m`;
+          myLocBtn.classList.add('active');
+          if (!centeredOnFix && accuracy <= 100) {
+            centeredOnFix = true;
+            CampusMap.flyToLocation(lat, lng, GPS.getLocationZoom(accuracy));
           }
-        );
+        }, (message) => {
+          myLocBtn.classList.remove('active');
+          myLocBtn.title = 'Could not get current location';
+          GPS.stopTracking();
+          this.notify(message, 'warning');
+        });
+        myLocBtn.title = 'Waiting for a fresh device location…';
+        myLocBtn.classList.add('active');
+        this.notify('Getting a fresh location. Keep the map open for several seconds so it can choose the best GPS reading.', 'info');
+        window.setTimeout(() => {
+          if (!GPS.isTracking || centeredOnFix) return;
+          const bestFix = GPS.useBestPosition();
+          if (bestFix) {
+            centeredOnFix = true;
+            const accuracy = Math.round(bestFix.accuracy);
+            myLocBtn.title = `Best available location accuracy: about ${accuracy} m`;
+            this.notify(`Centered on the best available location. Device accuracy is about ±${accuracy} m.`, accuracy <= 100 ? 'success' : 'warning');
+          } else {
+            this.notify('No usable GPS reading yet. Check Chrome location permission, device location services, and try near a window or outdoors.', 'warning');
+          }
+        }, 12000);
       });
     }
 
@@ -218,11 +253,12 @@ const App = {
 
     if (startSelect) {
       startSelect.innerHTML = `
-        <option value="gps">📍 My Current Location (GPS / Simulated)</option>
+        <option value="gps">📍 My Current Location (GPS)</option>
       `;
       this.locations.forEach(l => {
         startSelect.innerHTML += `<option value="${l.location_id}">${l.building_code} - ${l.location_name}</option>`;
       });
+      startSelect.value = 'gps';
     }
 
     if (endSelect) {
@@ -352,6 +388,16 @@ const App = {
     const badge     = document.getElementById('header-user-display');
     const btnLogin  = document.getElementById('btn-user-login');
     const btnLogout = document.getElementById('btn-user-logout');
+    const btnAdmin  = document.getElementById('btn-header-admin');
+
+    if (btnAdmin) {
+      btnAdmin.style.display = API.currentUser?.role === 'admin' ? 'inline-flex' : 'none';
+    }
+
+    const navTabs = document.querySelector('.nav-tabs');
+    if (navTabs) {
+      navTabs.style.display = API.currentUser?.role === 'admin' ? 'none' : '';
+    }
 
     if (!badge) return;
 
@@ -373,6 +419,10 @@ const App = {
   },
 
   handleLogout() {
+    this.openModal('logout-confirm-modal');
+  },
+
+  confirmLogout() {
     API.clearAuth(); // clears cvsu_auth_token + cvsu_current_user
     localStorage.removeItem('campus_nav_token');
     localStorage.removeItem('campus_nav_user');
@@ -410,7 +460,7 @@ const App = {
               ${item.start_name || 'My Location'} ➔ <span style="color: #166534;">${item.destination_name}</span>
             </div>
             <div style="font-size: 0.8rem; color: #475569;">
-              Distance: <strong>${item.distance || 0}m</strong> • Walking time: ~<strong>${item.walking_time || 1} min</strong>
+              Distance: <strong>${item.distance || 0}m</strong> • Driving time: ~<strong>${item.walking_time || 1} min</strong>
             </div>
           </div>
           <button class="btn btn-primary btn-sm" onclick="App.repeatTrip(${item.destination_id}, '${item.destination_name.replace(/'/g, "\\'")}', ${item.dest_lat}, ${item.dest_lng})">
@@ -468,6 +518,13 @@ const App = {
       toast.style.transition = 'all 0.3s ease';
       setTimeout(() => toast.remove(), 300);
     }, 4000);
+  },
+
+  setGpsAccuracyStatus(accuracy) {
+    if (!Number.isFinite(accuracy) || accuracy <= 100) return;
+    const rounded = Math.round(accuracy);
+    const btn = document.getElementById('btn-map-my-location');
+    if (btn) btn.title = `Location accuracy: about ±${rounded} m`;
   },
 
   // Global loading overlay

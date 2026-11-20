@@ -19,7 +19,7 @@ CampusDB::getConnection();
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   
   <!-- System Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261120-logoutconfirm1" />
 </head>
 <body>
 
@@ -30,7 +30,7 @@ CampusDB::getConnection();
         <div class="brand-logo-badge">CvSU</div>
         <div class="brand-text">
           <h1>CAVITE STATE UNIVERSITY <span class="highlight">SILANG CAMPUS</span></h1>
-          <p>Campus Navigation & Information System • Using GPS, Digital Maps & Central Database</p>
+          <p>Campus Navigation & Information System • Using GPS & Digital Maps</p>
         </div>
       </div>
 
@@ -55,7 +55,7 @@ CampusDB::getConnection();
         <div id="live-clock" style="font-size: 0.82rem; font-family: monospace; color: var(--gold-500); font-weight: 700;"></div>
 
         <!-- Link to Admin Portal -->
-        <a href="admin.php" class="btn btn-secondary btn-sm" style="text-decoration: none; font-size: 0.78rem;" title="Admin Portal">⚙️ Admin</a>
+        <a id="btn-header-admin" href="admin.php" class="btn btn-secondary btn-sm" style="display: none; text-decoration: none; font-size: 0.78rem;" title="Admin Portal">⚙️ Admin</a>
 
         <!-- User Badge: shows name if logged in, login link if not -->
         <div id="header-user-display" class="user-badge" style="cursor: pointer;" title="Account">
@@ -102,14 +102,14 @@ CampusDB::getConnection();
             <!-- Route Finder Box -->
             <div class="route-finder-box">
               <div class="route-finder-title">
-                <span>Walking Route Finder</span>
-                <button id="btn-swap-route" class="btn btn-secondary btn-sm" title="Swap Start and Destination">⇅ Swap</button>
+                <span>Route Finder</span>
+                <button id="btn-clear-route" class="btn btn-secondary btn-sm" title="Clear route and selections">Clear</button>
               </div>
 
               <div class="route-input-group">
                 <label>Starting Point:</label>
                 <select id="route-start-select" class="select-control">
-                  <option value="gps">📍 My Current Location (GPS / Simulated)</option>
+                  <option value="gps">📍 My Current Location (GPS)</option>
                 </select>
               </div>
 
@@ -120,17 +120,9 @@ CampusDB::getConnection();
                 </select>
               </div>
 
-              <label class="accessibility-toggle">
-                <input type="checkbox" id="route-accessible-toggle" />
-                <span>Wheelchair accessible route (ramps & elevators only)</span>
-              </label>
-
               <div style="display: flex; gap: 8px;">
                 <button id="btn-find-route" class="btn btn-primary btn-block">
                   <span>🧭</span> Calculate Route
-                </button>
-                <button id="btn-clear-route" class="btn btn-secondary" title="Clear Route">
-                  ✕
                 </button>
               </div>
 
@@ -142,23 +134,12 @@ CampusDB::getConnection();
                     <span id="route-result-distance" class="stat-val">0m</span>
                   </div>
                   <div class="route-stat-item">
-                    <span class="stat-label">Walking Time</span>
+                    <span class="stat-label">Driving Time</span>
                     <span id="route-result-time" class="stat-val">0 min</span>
                   </div>
                   <div class="route-stat-item">
-                    <span class="stat-label">Access Mode</span>
-                    <span id="route-result-accessible" style="font-size: 0.8rem; font-weight: 700; color: #166534;">Standard</span>
-                  </div>
-                </div>
-
-                <!-- Simulation Progress Indicator -->
-                <div id="simulation-progress-row" style="display: none;">
-                  <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: #166534; font-weight: 600; margin-bottom: 4px;">
-                    <span id="simulation-progress-label">Progress: 0%</span>
-                    <span>Simulated Walker</span>
-                  </div>
-                  <div style="background: #e2e8f0; height: 6px; border-radius: 999px; overflow: hidden;">
-                    <div id="simulation-progress-bar" style="background: #166534; height: 100%; width: 0%; transition: width 0.2s;"></div>
+                    <span class="stat-label">Travel Mode</span>
+                    <span id="route-result-accessible" style="font-size: 0.8rem; font-weight: 700; color: #166534;">Driving</span>
                   </div>
                 </div>
 
@@ -170,9 +151,6 @@ CampusDB::getConnection();
                 </div>
 
                 <div style="display: flex; gap: 8px;">
-                  <button id="btn-start-simulation" class="btn btn-gold btn-sm btn-block">
-                    ▶ Start Walking Simulation
-                  </button>
                   <button id="btn-save-trip" class="btn btn-secondary btn-sm" title="Save to My Trips">
                     💾 Save
                   </button>
@@ -180,37 +158,6 @@ CampusDB::getConnection();
               </div>
             </div>
 
-            <!-- GPS Campus Walkthrough Simulator Controls -->
-            <div class="gps-simulator-bar">
-              <div class="simulator-header">
-                <span>📍 Campus Location Simulator</span>
-                <select id="sim-speed-select" style="background: #334155; color: white; border: none; border-radius: 4px; padding: 2px 6px; font-size: 0.72rem;">
-                  <option value="1">1x Speed</option>
-                  <option value="2">2x Speed</option>
-                  <option value="5">5x Speed</option>
-                </select>
-              </div>
-              <p style="font-size: 0.75rem; color: #cbd5e1; margin-bottom: 4px;">
-                Instantly place your position anywhere on campus:
-              </p>
-              <div class="simulator-controls">
-                <button class="btn btn-secondary btn-sm btn-sim-jump" data-lat="14.240650" data-lng="120.978600" data-name="Campus Main Gate">
-                  Gate
-                </button>
-                <button class="btn btn-secondary btn-sm btn-sim-jump" data-lat="14.241150" data-lng="120.978800" data-name="Admin Building">
-                  Admin
-                </button>
-                <button class="btn btn-secondary btn-sm btn-sim-jump" data-lat="14.241750" data-lng="120.979350" data-name="Academic Building 3 (IT)">
-                  Bldg 3 (IT)
-                </button>
-                <button class="btn btn-secondary btn-sm btn-sim-jump" data-lat="14.241250" data-lng="120.979450" data-name="Library">
-                  Library
-                </button>
-                <button class="btn btn-secondary btn-sm btn-sim-jump" data-lat="14.241850" data-lng="120.978550" data-name="Gymnasium">
-                  Gym
-                </button>
-              </div>
-            </div>
           </div>
         </aside>
 
@@ -434,6 +381,21 @@ CampusDB::getConnection();
     </div>
   </div>
 
+  <!-- Logout Confirmation Modal -->
+  <div id="logout-confirm-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="logout-confirm-title">
+    <div class="modal-card confirm-modal-card logout-confirm-card">
+      <div class="modal-body">
+        <div class="confirm-icon-box confirm-icon-warning" aria-hidden="true">↪</div>
+        <h3 id="logout-confirm-title">Log out?</h3>
+        <p>Are you sure you want to log out of your account?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="App.closeModal('logout-confirm-modal')">Cancel</button>
+        <button type="button" class="btn btn-danger" onclick="App.confirmLogout()">Yes, Log Out</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Global Loading Indicator -->
   <div id="global-loading-indicator" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 5000; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
     <div style="background: white; padding: 20px 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 14px;">
@@ -453,12 +415,12 @@ CampusDB::getConnection();
 
   <!-- Modular Application Scripts -->
   <script src="js/api.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/gps.js"></script>
-  <script src="js/navigation.js"></script>
+  <script src="js/map.js?v=20261120-noroutedots2"></script>
+  <script src="js/gps.js?v=20261120-gpskeepzoom1"></script>
+  <script src="js/navigation.js?v=20261120-clearbutton1"></script>
   <script src="js/directory.js"></script>
   <script src="js/feedback.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=20261120-hidegpswarning1"></script>
 
 </body>
 </html>

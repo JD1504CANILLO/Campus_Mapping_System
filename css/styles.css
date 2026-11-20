@@ -72,19 +72,19 @@ body {
 }
 
 .header-container {
-  max-width: 1600px;
+  max-width: 1720px;
   margin: 0 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(320px, 1.15fr) minmax(440px, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  column-gap: clamp(20px, 2vw, 36px);
 }
 
 .brand-section {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+  min-width: 0;
 }
 
 .brand-logo-badge {
@@ -103,12 +103,14 @@ body {
 }
 
 .brand-text h1 {
-  font-size: 1.25rem;
+  font-size: clamp(1rem, 1.15vw, 1.25rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  line-height: 1.25;
 }
 
 .brand-text h1 span.highlight {
@@ -123,17 +125,19 @@ body {
 
 .nav-tabs {
   display: flex;
-  gap: 6px;
+  justify-content: center;
+  gap: 10px;
   background: rgba(0, 0, 0, 0.2);
-  padding: 4px;
+  padding: 6px;
   border-radius: var(--radius-full);
+  min-width: 0;
 }
 
 .nav-tab-btn {
   background: transparent;
   color: var(--primary-100);
   border: none;
-  padding: 8px 16px;
+  padding: 10px 14px;
   font-size: 0.85rem;
   font-weight: 600;
   border-radius: var(--radius-full);
@@ -158,7 +162,14 @@ body {
 .header-user-section {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 14px;
+  flex: 0 0 auto;
+  min-width: max-content;
+}
+
+.header-user-section > * {
+  flex-shrink: 0;
 }
 
 .user-badge {
@@ -588,32 +599,6 @@ body {
   flex-shrink: 0;
 }
 
-/* GPS Simulator Bar */
-.gps-simulator-bar {
-  background: var(--slate-900);
-  color: white;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.simulator-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--gold-500);
-}
-
-.simulator-controls {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 /* Map Canvas Container */
 .map-canvas-wrapper {
   flex: 1;
@@ -627,15 +612,220 @@ body {
   z-index: 100;
 }
 
+/* Horizontal map-style picker */
+.campus-layer-picker {
+  width: 78px;
+  padding: 3px;
+  border: 2px solid #fff;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+  font-family: var(--font-sans);
+}
+
+.campus-layer-picker.is-open {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.97);
+}
+
+.campus-layer-trigger {
+  position: relative;
+  display: block;
+  width: 68px;
+  height: 72px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: #dbeafe;
+  cursor: pointer;
+}
+
+.layer-trigger-preview {
+  position: absolute;
+  inset: 0;
+  background-image: url('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/105857/185599');
+  background-size: cover;
+  background-position: center;
+}
+
+.layer-trigger-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 2px;
+  background: rgba(15, 23, 42, 0.82);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.campus-layer-menu[hidden] { display: none; }
+
+.campus-layer-menu {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.campus-layer-options,
+.campus-layer-extra {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.campus-layer-options {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.campus-layer-option {
+  display: flex;
+  flex: 0 0 53px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 2px 2px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #64748b;
+  font: 500 11px/1.1 var(--font-sans);
+  cursor: pointer;
+}
+
+.campus-layer-option:hover,
+.campus-layer-option.is-active {
+  border-color: #15803d;
+  color: #166534;
+  background: #f0fdf4;
+}
+
+.campus-layer-option.campus-layer-unavailable {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.layer-preview {
+  display: grid;
+  width: 44px;
+  height: 43px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: white;
+  font-size: 24px;
+  font-weight: 800;
+  text-shadow: 0 1px 3px #334155;
+}
+
+.layer-preview-map { background: linear-gradient(145deg, #e7e5e4, #bbf7d0 46%, #dbeafe 47%, #f1f5f9); }
+.layer-preview-terrain { background: linear-gradient(145deg, #84a98c, #d9cba3 52%, #76917b); }
+.layer-preview-traffic { background: linear-gradient(160deg, #dbeafe, #bbf7d0); color: #ef4444; }
+.layer-preview-transit { background: linear-gradient(160deg, #dbeafe, #f8fafc); color: #2563eb; }
+.layer-preview-biking { background: linear-gradient(160deg, #dcfce7, #bfdbfe); color: #15803d; }
+.layer-preview-satellite {
+  background: #36533c url('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/105857/185599') center / cover no-repeat;
+}
+
+.layer-more-icon {
+  display: grid;
+  width: 44px;
+  height: 43px;
+  place-items: center;
+  color: #334155;
+  font-size: 27px;
+}
+
+.campus-layer-extra {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 6px 4px 2px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.campus-campus-overlay {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #334155;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.campus-layer-extra[hidden] { display: none; }
+
+.leaflet-top.leaflet-right {
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.leaflet-top.leaflet-left { left: 0; }
+.leaflet-control-layers { display: none; }
+
+.leaflet-top.leaflet-right .leaflet-control {
+  margin: 10px 0 0;
+}
+
+.leaflet-top.leaflet-right .leaflet-control-zoom {
+  order: 0;
+}
+
+.leaflet-top.leaflet-right .campus-layer-picker {
+  order: 1;
+  margin-top: 10px;
+}
+
+@media (max-width: 560px) {
+  .campus-layer-picker.is-open { max-width: calc(100vw - 12px); gap: 3px; padding: 4px; }
+  .campus-layer-trigger { flex: 0 0 52px; width: 52px; height: 56px; }
+  .campus-layer-options { gap: 1px; }
+  .campus-layer-option { flex-basis: 44px; font-size: 9px; }
+  .layer-preview, .layer-more-icon { width: 34px; height: 34px; }
+  .leaflet-top.leaflet-right { right: 8px; }
+  .leaflet-top.leaflet-right .leaflet-control { margin-top: 7px; }
+  .map-floating-controls { top: 0; right: 8px; }
+}
+
 /* Map Floating Overlays */
 .map-floating-controls {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 400;
+  top: 190px;
+  right: 14px;
+  z-index: 1000;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
+  pointer-events: none;
+}
+
+.map-floating-controls .floating-btn {
+  min-height: 38px;
+  justify-content: center;
+  pointer-events: auto;
 }
 
 .floating-btn {
@@ -1016,6 +1206,29 @@ body {
   text-align: center;
 }
 
+.logout-confirm-card {
+  max-width: 400px;
+}
+
+.logout-confirm-card .modal-body {
+  align-items: center;
+  padding: 28px 28px 20px;
+}
+
+.logout-confirm-card .modal-body h3 {
+  color: var(--slate-900);
+  font-size: 1.2rem;
+}
+
+.logout-confirm-card .modal-body p {
+  color: var(--slate-600);
+  margin-top: -8px;
+}
+
+.logout-confirm-card .modal-footer {
+  justify-content: center;
+}
+
 .confirm-icon-box {
   width: 64px;
   height: 64px;
@@ -1229,14 +1442,33 @@ body {
 }
 
 @media (max-width: 768px) {
+  .app-header {
+    padding: 12px 16px;
+  }
+
   .header-container {
+    display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .brand-section {
+    min-width: 0;
   }
 
   .nav-tabs {
     width: 100%;
     overflow-x: auto;
+    margin-inline: 0;
+  }
+
+  .header-user-section {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .map-view-container {
@@ -1250,5 +1482,25 @@ body {
 
   .map-canvas-wrapper {
     height: 55vh;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1350px) {
+  .header-container {
+    grid-template-columns: minmax(280px, 1fr) auto;
+    row-gap: 12px;
+  }
+
+  .nav-tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  .header-user-section {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 10px;
   }
 }

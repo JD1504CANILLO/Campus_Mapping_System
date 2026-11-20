@@ -5,7 +5,9 @@ const CampusMap = {
   markersLayer: null,
   routeLayer: null,
   campusPolygonsLayer: null,
+  baseLayers: null,
   userLocationMarker: null,
+  userAccuracyCircle: null,
   pickerMarker: null,
   isPickingCoordinates: false,
   onCoordinatePickedCallback: null,
@@ -30,16 +32,42 @@ const CampusMap = {
       zoomControl: true
     });
 
-    // OpenStreetMap standard tile layer
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // Basemaps available from Leaflet's layer switcher
+    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 21,
       attribution: '&copy; OpenStreetMap contributors | Cavite State University - Silang Campus'
     }).addTo(this.map);
 
+    const terrainLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      maxZoom: 17,
+      attribution: 'Map data &copy; OpenStreetMap contributors, SRTM | Map style &copy; OpenTopoMap'
+    });
+    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri'
+    });
+    const transitLayer = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team'
+    });
+    const bikingLayer = L.tileLayer('https://{s}.tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors | Waymarked Trails'
+    });
+
+    this.baseLayers = {
+      'Map': streetLayer,
+      'Terrain': terrainLayer,
+      'Satellite': satelliteLayer,
+      'Transit': transitLayer
+    };
+    this.overlayLayers = { 'Biking': bikingLayer };
+
     // Layer groups
-    this.campusPolygonsLayer = L.layerGroup().addTo(this.map);
+    this.campusPolygonsLayer = L.layerGroup();
     this.routeLayer = L.layerGroup().addTo(this.map);
     this.markersLayer = L.layerGroup().addTo(this.map);
+    this.addMapLayerPicker();
 
     // Render campus grounds and building polygons
     this.renderCampusVectorBase();
@@ -55,6 +83,88 @@ const CampusMap = {
     });
 
     console.log('CvSU Silang Campus map initialized.');
+  },
+
+  addMapLayerPicker() {
+    const control = L.control({ position: 'topright' });
+    control.onAdd = () => {
+      const root = L.DomUtil.create('div', 'campus-layer-picker');
+      root.innerHTML = `
+        <button type="button" class="campus-layer-trigger" aria-expanded="false" aria-label="Open map layers"><span class="layer-trigger-preview"></span><span class="layer-trigger-caption"><span aria-hidden="true">◇</span> Layers</span></button>
+        <div class="campus-layer-menu" hidden>
+        <div class="campus-layer-options" role="group" aria-label="Map layers">
+          <button type="button" class="campus-layer-option is-active" data-layer="Map" aria-pressed="true"><span class="layer-preview layer-preview-map">▱</span><span>Map</span></button>
+          <button type="button" class="campus-layer-option" data-layer="Satellite" aria-pressed="false"><span class="layer-preview layer-preview-satellite"></span><span>Satellite</span></button>
+          <button type="button" class="campus-layer-option" data-layer="Terrain" aria-pressed="false"><span class="layer-preview layer-preview-terrain">⌁</span><span>Terrain</span></button>
+          <button type="button" class="campus-layer-option" data-layer="Transit" aria-pressed="false"><span class="layer-preview layer-preview-transit">▣</span><span>Transit</span></button>
+          <button type="button" class="campus-layer-option" data-more="Biking" aria-expanded="false"><span class="layer-preview layer-preview-biking">⌁</span><span>Biking</span></button>
+          <button type="button" class="campus-layer-option campus-layer-more" aria-expanded="false"><span class="layer-more-icon">◇</span><span>More</span></button>
+        </div>
+        <div class="campus-layer-extra" hidden>
+          <label class="campus-campus-overlay"><input class="campus-biking-toggle" type="checkbox"> Biking paths</label>
+          <label class="campus-campus-overlay"><input class="campus-grounds-toggle" type="checkbox"> Campus Grounds</label>
+        </div></div>`;
+      L.DomEvent.disableClickPropagation(root);
+      L.DomEvent.disableScrollPropagation(root);
+      L.DomEvent.on(root, 'click', L.DomEvent.stopPropagation);
+
+      root.querySelectorAll('[data-layer]').forEach(button => {
+        L.DomEvent.on(button, 'click', () => {
+          if (button.getAttribute('aria-disabled') === 'true') return;
+          const selected = button.dataset.layer;
+          Object.entries(this.baseLayers).forEach(([name, layer]) => {
+            if (this.map.hasLayer(layer)) this.map.removeLayer(layer);
+            if (name === selected) this.map.addLayer(layer);
+          });
+          root.querySelectorAll('[data-layer]:not(.campus-layer-more)').forEach(option => {
+            const active = option.dataset.layer === selected;
+            option.classList.toggle('is-active', active);
+            option.setAttribute('aria-pressed', String(active));
+          });
+          root.querySelector('.campus-layer-trigger').setAttribute('aria-expanded', 'false');
+          root.querySelector('.campus-layer-menu').hidden = true;
+          root.classList.remove('is-open');
+        });
+      });
+
+      const bikingButton = root.querySelector('[data-more="Biking"]');
+      const more = root.querySelector('.campus-layer-more');
+      L.DomEvent.on(bikingButton, 'click', () => {
+        const extra = root.querySelector('.campus-layer-extra');
+        const expanded = bikingButton.getAttribute('aria-expanded') === 'true';
+        bikingButton.setAttribute('aria-expanded', String(!expanded));
+        more.setAttribute('aria-expanded', 'false');
+        extra.hidden = expanded;
+      });
+
+      L.DomEvent.on(more, 'click', () => {
+        const extra = root.querySelector('.campus-layer-extra');
+        const expanded = more.getAttribute('aria-expanded') === 'true';
+        more.setAttribute('aria-expanded', String(!expanded));
+        bikingButton.setAttribute('aria-expanded', 'false');
+        extra.hidden = expanded;
+      });
+      const trigger = root.querySelector('.campus-layer-trigger');
+      L.DomEvent.on(trigger, 'click', () => {
+        const menu = root.querySelector('.campus-layer-menu');
+        const expanded = trigger.getAttribute('aria-expanded') === 'true';
+        trigger.setAttribute('aria-expanded', String(!expanded));
+        menu.hidden = expanded;
+        root.classList.toggle('is-open', !expanded);
+      });
+      const groundsToggle = root.querySelector('.campus-grounds-toggle');
+      L.DomEvent.on(groundsToggle, 'change', () => {
+        if (groundsToggle.checked) this.map.addLayer(this.campusPolygonsLayer);
+        else this.map.removeLayer(this.campusPolygonsLayer);
+      });
+      const bikingToggle = root.querySelector('.campus-biking-toggle');
+      L.DomEvent.on(bikingToggle, 'change', () => {
+        if (bikingToggle.checked) this.map.addLayer(bikingLayer);
+        else this.map.removeLayer(bikingLayer);
+      });
+      return root;
+    };
+    control.addTo(this.map);
   },
 
   // Render authentic vector grounds, walkways, and building footprints
@@ -73,7 +183,7 @@ const CampusMap = {
       weight: 2,
       dashArray: '6, 6',
       fillColor: '#f0fdf4',
-      fillOpacity: 0.35,
+      fill: false,
       interactive: false
     }).addTo(this.campusPolygonsLayer);
 
@@ -88,7 +198,7 @@ const CampusMap = {
       color: '#16a34a',
       weight: 1.5,
       fillColor: '#86efac',
-      fillOpacity: 0.5,
+      fill: false,
       interactive: false
     }).addTo(this.campusPolygonsLayer);
 
@@ -101,19 +211,19 @@ const CampusMap = {
       [14.24175, 120.97935]
     ];
     L.polyline(mainAvenue, {
-      color: '#cbd5e1',
-      weight: 8,
-      opacity: 0.8,
+      color: '#94a3b8',
+      weight: 4,
+      opacity: 0.55,
       lineCap: 'round',
       interactive: false
     }).addTo(this.campusPolygonsLayer);
 
     // Inner paved sidewalk line
     L.polyline(mainAvenue, {
-      color: '#94a3b8',
-      weight: 3,
-      opacity: 0.9,
-      dashArray: '5, 5',
+      color: '#64748b',
+      weight: 1.5,
+      opacity: 0.65,
+      dashArray: '3, 6',
       interactive: false
     }).addTo(this.campusPolygonsLayer);
   },
@@ -130,6 +240,7 @@ const CampusMap = {
       // Create custom HTML marker pin with category color and building initials
       const color = loc.category_color || '#166534';
       const code = loc.building_code || 'BLDG';
+      const markerWidth = Math.max(68, Math.ceil(code.length * 7.2) + 43);
 
       const customIcon = L.divIcon({
         className: 'custom-map-pin',
@@ -137,24 +248,28 @@ const CampusMap = {
           <div style="
             background: ${color};
             color: white;
-            padding: 4px 8px;
-            border-radius: 14px;
+            box-sizing: border-box;
+            min-width: ${markerWidth}px;
+            padding: 4px 9px;
+            border-radius: 999px;
             font-size: 11px;
             font-weight: 700;
             border: 2px solid white;
             box-shadow: 0 4px 10px rgba(0,0,0,0.3);
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 4px;
             white-space: nowrap;
+            line-height: 1.2;
             cursor: pointer;
           ">
             <span>📍</span>
             <span>${code}</span>
           </div>
         `,
-        iconSize: [60, 24],
-        iconAnchor: [30, 12]
+        iconSize: [markerWidth, 28],
+        iconAnchor: [markerWidth / 2, 14]
       });
 
       const marker = L.marker([loc.latitude, loc.longitude], { icon: customIcon });
@@ -216,49 +331,25 @@ const CampusMap = {
     this.routeLayer.clearLayers();
     if (!coordinates || coordinates.length < 2) return;
 
-    // Glowing background path
+    // High-contrast walking path kept above map tiles and campus overlays.
     const glowPath = L.polyline(coordinates, {
-      color: '#3b82f6',
-      weight: 8,
-      opacity: 0.4,
+      color: '#ffffff',
+      weight: 10,
+      opacity: 0.95,
       lineCap: 'round',
       lineJoin: 'round'
     });
 
-    // Primary route polyline
+    // Solid route line for clear visibility at campus zoom levels.
     const mainPath = L.polyline(coordinates, {
-      color: '#166534',
-      weight: 5,
+      color: '#2563eb',
+      weight: 6,
       opacity: 0.95,
       lineCap: 'round',
-      lineJoin: 'round',
-      dashArray: '8, 6'
+      lineJoin: 'round'
     });
-
-    // Start marker
-    const startCoord = coordinates[0];
-    const startPin = L.circleMarker(startCoord, {
-      radius: 7,
-      fillColor: '#2563eb',
-      color: '#ffffff',
-      weight: 3,
-      fillOpacity: 1
-    }).bindPopup('<b>Starting Point</b>');
-
-    // End marker
-    const endCoord = coordinates[coordinates.length - 1];
-    const endPin = L.circleMarker(endCoord, {
-      radius: 9,
-      fillColor: '#dc2626',
-      color: '#ffffff',
-      weight: 3,
-      fillOpacity: 1
-    }).bindPopup('<b>Destination</b>');
-
     this.routeLayer.addLayer(glowPath);
     this.routeLayer.addLayer(mainPath);
-    this.routeLayer.addLayer(startPin);
-    this.routeLayer.addLayer(endPin);
 
     if (fitBounds) {
       this.map.fitBounds(mainPath.getBounds(), { padding: [50, 50] });
@@ -266,12 +357,31 @@ const CampusMap = {
   },
 
   clearRoute() {
-    this.routeLayer.clearLayers();
+    if (this.routeLayer) this.routeLayer.clearLayers();
   },
 
   // Update user's current GPS marker
   updateUserLocation(lat, lng, accuracy = 0) {
     if (!this.map) return;
+
+    if (accuracy > 0) {
+      if (!this.userAccuracyCircle) {
+        this.userAccuracyCircle = L.circle([lat, lng], {
+          radius: accuracy,
+          color: '#2563eb',
+          weight: 1,
+          fillColor: '#3b82f6',
+          fillOpacity: 0.12,
+          interactive: false
+        }).addTo(this.map);
+      } else {
+        this.userAccuracyCircle.setLatLng([lat, lng]);
+        this.userAccuracyCircle.setRadius(accuracy);
+      }
+    } else if (this.userAccuracyCircle) {
+      this.map.removeLayer(this.userAccuracyCircle);
+      this.userAccuracyCircle = null;
+    }
 
     if (!this.userLocationMarker) {
       const userIcon = L.divIcon({
@@ -282,10 +392,23 @@ const CampusMap = {
       });
 
       this.userLocationMarker = L.marker([lat, lng], { icon: userIcon, zIndexOffset: 1000 })
-        .bindPopup('<b>Your Current Location (GPS)</b>')
         .addTo(this.map);
     } else {
       this.userLocationMarker.setLatLng([lat, lng]);
+    }
+    const accuracyText = accuracy > 0 ? `<br><small>Reported accuracy: ±${Math.round(accuracy)} m</small>` : '';
+    this.userLocationMarker.bindPopup(`<b>Your Current Location</b>${accuracyText}`);
+  },
+
+  clearUserLocation() {
+    if (!this.map) return;
+    if (this.userLocationMarker) {
+      this.map.removeLayer(this.userLocationMarker);
+      this.userLocationMarker = null;
+    }
+    if (this.userAccuracyCircle) {
+      this.map.removeLayer(this.userAccuracyCircle);
+      this.userAccuracyCircle = null;
     }
   },
 
