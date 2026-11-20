@@ -307,90 +307,112 @@ CampusDB::getConnection();
 
   <!-- 1. Admin Location Add/Edit Modal (with Coordinate Picker) -->
   <div id="admin-location-modal" class="modal-overlay">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width: 700px;">
       <div class="modal-header">
-        <h3 id="admin-loc-modal-title">Campus Location Details</h3>
-        <button class="modal-close-btn">&times;</button>
+        <div class="modal-header-content">
+          <div class="modal-header-icon">🏛️</div>
+          <div>
+            <h3 id="admin-loc-modal-title">Campus Building Details</h3>
+            <p>Register or update physical building info & GPS coordinates</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" title="Close Modal">&times;</button>
       </div>
       <form id="admin-location-form">
         <div class="modal-body">
           <input type="hidden" id="admin-loc-id" />
 
-          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Building / Location Name:</label>
-              <input type="text" id="admin-loc-name" class="search-input" required />
+          <!-- Section 1: Identification -->
+          <div class="modal-section-card">
+            <div class="modal-section-title">
+              <span>🏷️</span> Building Identification & Classification
             </div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+              <div class="route-input-group">
+                <label>Building / Facility Name:</label>
+                <input type="text" id="admin-loc-name" class="search-input" placeholder="e.g., Academic Building 3 (IT)" required />
+              </div>
+              <div class="route-input-group">
+                <label>Building Code:</label>
+                <input type="text" id="admin-loc-code" class="search-input" placeholder="ACAD-03" required />
+              </div>
+            </div>
+
             <div class="route-input-group">
-              <label>Building Code:</label>
-              <input type="text" id="admin-loc-code" class="search-input" placeholder="ACAD-04" required />
+              <label>Classification Category:</label>
+              <select id="admin-loc-category" class="select-control" required></select>
+            </div>
+
+            <div class="route-input-group">
+              <label>Description & Purpose:</label>
+              <textarea id="admin-loc-desc" class="search-input" rows="2" placeholder="Brief overview of departments, services, or units inside this building..."></textarea>
             </div>
           </div>
 
-          <div class="route-input-group">
-            <label>Classification Category:</label>
-            <select id="admin-loc-category" class="select-control" required></select>
-          </div>
-
-          <div class="route-input-group">
-            <label>Description & Purpose:</label>
-            <textarea id="admin-loc-desc" class="search-input" rows="2"></textarea>
-          </div>
-
-          <div style="background: var(--primary-50); border: 1.5px solid var(--primary-100); padding: 12px; border-radius: var(--radius-md);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <label style="font-weight: 700; color: var(--primary-800); font-size: 0.8rem;">GPS Location Coordinates:</label>
-              <button type="button" class="btn btn-gold btn-sm" onclick="Admin.openMapCoordinatePicker()">
-                🎯 Pick Coordinates on Map
+          <!-- Section 2: GPS Geospatial Location -->
+          <div class="modal-section-card" style="background: #f0fdf4; border-color: #bbf7d0;">
+            <div class="modal-section-title" style="color: var(--primary-800); border-bottom-color: #bbf7d0;">
+              <span>📍</span> Geospatial Coordinates (Leaflet GPS Integration)
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span style="font-size: 0.8rem; color: #166534;">Pin the precise latitude and longitude on the campus map:</span>
+              <button type="button" class="btn btn-gold btn-sm" onclick="Admin.openMapCoordinatePicker()" style="box-shadow: 0 2px 6px rgba(245,158,11,0.3);">
+                🎯 Open Map Picker
               </button>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
               <div class="route-input-group">
-                <label>Latitude:</label>
-                <input type="number" step="any" id="admin-loc-lat" class="search-input" required />
+                <label>Latitude (°N):</label>
+                <input type="number" step="any" id="admin-loc-lat" class="search-input" placeholder="14.241750" required />
               </div>
               <div class="route-input-group">
-                <label>Longitude:</label>
-                <input type="number" step="any" id="admin-loc-lng" class="search-input" required />
+                <label>Longitude (°E):</label>
+                <input type="number" step="any" id="admin-loc-lng" class="search-input" placeholder="120.979350" required />
               </div>
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Number of Floors:</label>
-              <input type="number" id="admin-loc-floors" min="1" max="10" value="1" class="search-input" />
+          <!-- Section 3: Facility Specifications & Contact -->
+          <div class="modal-section-card">
+            <div class="modal-section-title">
+              <span>🏢</span> Specifications & Contact Information
             </div>
-            <div class="route-input-group">
-              <label>Operating Hours:</label>
-              <input type="text" id="admin-loc-hours" class="search-input" value="8:00 AM - 5:00 PM (Mon-Fri)" />
+            <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px;">
+              <div class="route-input-group">
+                <label>Total Floor Count:</label>
+                <input type="number" id="admin-loc-floors" min="1" max="15" value="1" class="search-input" />
+              </div>
+              <div class="route-input-group">
+                <label>Operating Hours:</label>
+                <input type="text" id="admin-loc-hours" class="search-input" value="7:00 AM - 7:00 PM (Mon-Sat)" />
+              </div>
             </div>
-          </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Contact Phone:</label>
-              <input type="text" id="admin-loc-contact" class="search-input" />
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div class="route-input-group">
+                <label>Contact Phone / Intercom:</label>
+                <input type="text" id="admin-loc-contact" class="search-input" placeholder="+63 (46) 414-0100" />
+              </div>
+              <div class="route-input-group">
+                <label>Official Department Email:</label>
+                <input type="email" id="admin-loc-email" class="search-input" placeholder="dept.silang@cvsu.edu.ph" />
+              </div>
             </div>
+
             <div class="route-input-group">
-              <label>Official Email:</label>
-              <input type="email" id="admin-loc-email" class="search-input" />
+              <label>Building Banner / Photo URL:</label>
+              <input type="url" id="admin-loc-image" class="search-input" placeholder="https://example.com/building-photo.jpg" />
             </div>
-          </div>
 
-          <div class="route-input-group">
-            <label>Primary Image URL:</label>
-            <input type="url" id="admin-loc-image" class="search-input" placeholder="https://..." />
+            <label class="accessibility-toggle" style="margin-top: 4px;">
+              <input type="checkbox" id="admin-loc-accessible" checked />
+              <span>♿ Wheelchair accessible ramps and elevator paths available</span>
+            </label>
           </div>
-
-          <label class="accessibility-toggle">
-            <input type="checkbox" id="admin-loc-accessible" checked />
-            <span>Wheelchair accessible ramps and access paths available</span>
-          </label>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary modal-cancel-btn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Campus Location</button>
+          <button type="submit" class="btn btn-primary" style="min-width: 150px;">💾 Save Location</button>
         </div>
       </form>
     </div>
@@ -398,25 +420,39 @@ CampusDB::getConnection();
 
   <!-- 2. Admin Interactive Map Coordinate Picker Modal -->
   <div id="admin-map-picker-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 720px;">
+    <div class="modal-card" style="max-width: 760px;">
       <div class="modal-header">
-        <h3>Click on Map to Pick Coordinates</h3>
-        <button class="modal-close-btn">&times;</button>
+        <div class="modal-header-content">
+          <div class="modal-header-icon" style="background: rgba(245,158,11,0.2); border-color: var(--gold-500); color: var(--gold-400);">🎯</div>
+          <div>
+            <h3>Interactive GPS Coordinate Picker</h3>
+            <p>Click on campus grounds or drag the crosshair to capture coordinates</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" title="Close Modal">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size: 0.85rem; color: var(--slate-600); margin-bottom: 6px;">
-          Click anywhere on the campus grounds or drag the red target marker to capture coordinates precisely.
-        </p>
-        <div id="admin-map-picker" class="admin-map-picker-container"></div>
-        <div style="display: flex; justify-content: space-between; font-size: 0.82rem; background: #f8fafc; padding: 10px; border-radius: 6px;">
-          <span>Selected Lat: <strong id="picker-display-lat">14.241160</strong></span>
-          <span>Selected Lng: <strong id="picker-display-lng">120.979009</strong></span>
+        <div style="background: #e0f2fe; border: 1px solid #bae6fd; color: #0369a1; padding: 10px 14px; border-radius: 10px; font-size: 0.82rem; display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 1.1rem;">💡</span>
+          <span><strong>Tip:</strong> Click anywhere on the map or drag the red marker to set the exact entrance or center coordinates of the building.</span>
+        </div>
+        <div id="admin-map-picker" class="admin-map-picker-container" style="border-radius: 12px; border: 2px solid var(--slate-200); box-shadow: inset 0 2px 6px rgba(0,0,0,0.06); height: 380px;"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; background: #0f172a; color: white; padding: 12px 18px; border-radius: 12px;">
+          <div>
+            <span style="color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;">Selected GPS Coordinates:</span><br>
+            <span style="font-family: monospace; font-size: 0.95rem; font-weight: 700; color: var(--gold-400);">
+              Lat: <span id="picker-display-lat">14.241160</span>, Lng: <span id="picker-display-lng">120.979009</span>
+            </span>
+          </div>
+          <button type="button" class="btn btn-gold btn-sm" onclick="Admin.confirmPickedCoordinates()" style="font-weight: 700;">
+            ✓ Use Coordinates
+          </button>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary modal-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-secondary modal-cancel-btn">Close</button>
         <button type="button" class="btn btn-primary" onclick="Admin.confirmPickedCoordinates()">
-          Use These Coordinates
+          Apply to Location Form
         </button>
       </div>
     </div>
@@ -424,62 +460,84 @@ CampusDB::getConnection();
 
   <!-- 3. Admin Room Add Modal -->
   <div id="admin-room-modal" class="modal-overlay">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width: 640px;">
       <div class="modal-header">
-        <h3>Register Campus Room / Office</h3>
-        <button class="modal-close-btn">&times;</button>
+        <div class="modal-header-content">
+          <div class="modal-header-icon">🚪</div>
+          <div>
+            <h3 id="admin-room-modal-title">Register Campus Room / Office</h3>
+            <p>Allocate academic classrooms, labs, offices, and facilities</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" title="Close Modal">&times;</button>
       </div>
       <form id="admin-room-form">
         <div class="modal-body">
           <input type="hidden" id="admin-room-id" />
 
-          <div class="route-input-group">
-            <label>Campus Building:</label>
-            <select id="admin-room-location" class="select-control" required></select>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Room Number:</label>
-              <input type="text" id="admin-room-number" class="search-input" placeholder="e.g., 301" required />
+          <div class="modal-section-card">
+            <div class="modal-section-title">
+              <span>🏢</span> Location & Floor
             </div>
             <div class="route-input-group">
-              <label>Room / Office Name:</label>
-              <input type="text" id="admin-room-name" class="search-input" placeholder="e.g., IT Computer Lab 4" required />
+              <label>Campus Building:</label>
+              <select id="admin-room-location" class="select-control" required></select>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div class="route-input-group">
+                <label>Floor Level:</label>
+                <select id="admin-room-floor" class="select-control" required>
+                  <option value="1">1st Floor (Ground Level)</option>
+                  <option value="2">2nd Floor</option>
+                  <option value="3">3rd Floor</option>
+                  <option value="4">4th Floor</option>
+                  <option value="5">5th Floor</option>
+                </select>
+              </div>
+              <div class="route-input-group">
+                <label>Room Category / Type:</label>
+                <select id="admin-room-type" class="select-control">
+                  <option value="Classroom">Classroom / Lecture Hall</option>
+                  <option value="Laboratory">Laboratory / Computer Lab</option>
+                  <option value="Office">Administrative Office</option>
+                  <option value="Facility">Facility / Amenity</option>
+                  <option value="Clinic">Medical / Dental Clinic</option>
+                  <option value="Library">Library Study Room</option>
+                </select>
+              </div>
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="modal-section-card">
+            <div class="modal-section-title">
+              <span>🏷️</span> Room Identification & Assignment
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 12px;">
+              <div class="route-input-group">
+                <label>Room Number:</label>
+                <input type="text" id="admin-room-number" class="search-input" placeholder="e.g., 301" required />
+              </div>
+              <div class="route-input-group">
+                <label>Room / Office Full Name:</label>
+                <input type="text" id="admin-room-name" class="search-input" placeholder="e.g., IT Computer Lab 4" required />
+              </div>
+            </div>
+
             <div class="route-input-group">
-              <label>Floor Level:</label>
-              <input type="number" id="admin-room-floor" min="1" max="10" value="1" class="search-input" required />
+              <label>Department / College In-Charge:</label>
+              <input type="text" id="admin-room-dept" class="search-input" placeholder="e.g., Department of Information Technology" />
             </div>
+
             <div class="route-input-group">
-              <label>Room Type:</label>
-              <select id="admin-room-type" class="select-control">
-                <option value="Classroom">Classroom</option>
-                <option value="Laboratory">Laboratory</option>
-                <option value="Office">Office</option>
-                <option value="Facility">Facility</option>
-                <option value="Clinic">Clinic</option>
-                <option value="Library">Library</option>
-              </select>
+              <label>Equipment & Room Specifications:</label>
+              <textarea id="admin-room-desc" class="search-input" rows="2" placeholder="e.g., 40 Desktop PCs with Cisco routers, air-conditioned, smart projector"></textarea>
             </div>
-          </div>
-
-          <div class="route-input-group">
-            <label>Department / In-Charge:</label>
-            <input type="text" id="admin-room-dept" class="search-input" placeholder="e.g., Department of Information Technology" />
-          </div>
-
-          <div class="route-input-group">
-            <label>Description / Equipment:</label>
-            <textarea id="admin-room-desc" class="search-input" rows="2" placeholder="e.g., 40 Desktop PCs with Cisco routers"></textarea>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary modal-cancel-btn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Room</button>
+          <button type="submit" class="btn btn-primary" style="min-width: 140px;">💾 Save Room</button>
         </div>
       </form>
     </div>
@@ -487,39 +545,103 @@ CampusDB::getConnection();
 
   <!-- 4. Admin Feedback Response Modal -->
   <div id="admin-feedback-modal" class="modal-overlay">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width: 600px;">
       <div class="modal-header">
-        <h3>Respond to Campus Report</h3>
-        <button class="modal-close-btn">&times;</button>
+        <div class="modal-header-content">
+          <div class="modal-header-icon" style="background: rgba(239,68,68,0.15); border-color: #fca5a5; color: #ef4444;">💬</div>
+          <div>
+            <h3>Campus Report & Feedback Resolution</h3>
+            <p>Take administrative action or reply to campus concerns</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" title="Close Modal">&times;</button>
       </div>
       <form id="admin-feedback-form">
         <div class="modal-body">
           <input type="hidden" id="admin-fb-id" />
-          <div>
-            <h4 id="admin-fb-subject" style="font-size: 1rem; color: #0f172a; margin-bottom: 4px;"></h4>
-            <p id="admin-fb-message" style="font-size: 0.85rem; color: #475569; background: #f8fafc; padding: 10px; border-radius: 6px;"></p>
+
+          <div class="modal-section-card" style="background: #f8fafc;">
+            <div class="modal-section-title">
+              <span>📋</span> Submitter Report Details
+            </div>
+            <h4 id="admin-fb-subject" style="font-size: 1.05rem; color: #0f172a; margin-bottom: 6px; font-weight: 700;"></h4>
+            <p id="admin-fb-message" style="font-size: 0.88rem; color: #334155; background: white; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; line-height: 1.5;"></p>
+            <div id="admin-fb-meta" style="font-size: 0.78rem; color: #64748b; margin-top: 4px;"></div>
           </div>
 
-          <div class="route-input-group">
-            <label>Change Status:</label>
-            <select id="admin-fb-status" class="select-control">
-              <option value="pending">Pending</option>
-              <option value="under_review">Under Review / Maintenance Dispatched</option>
-              <option value="resolved">Resolved / Action Completed</option>
-              <option value="archived">Archived</option>
-            </select>
-          </div>
+          <div class="modal-section-card">
+            <div class="modal-section-title">
+              <span>⚙️</span> Update Action & Status
+            </div>
+            <div class="route-input-group">
+              <label>Administrative Status:</label>
+              <select id="admin-fb-status" class="select-control">
+                <option value="pending">⏳ Pending Review</option>
+                <option value="under_review">🔧 Under Review / Maintenance Dispatched</option>
+                <option value="resolved">✅ Resolved / Action Completed</option>
+                <option value="archived">📁 Archived</option>
+              </select>
+            </div>
 
-          <div class="route-input-group">
-            <label>Official Administrator Response:</label>
-            <textarea id="admin-fb-response" class="search-input" rows="3" placeholder="Explain the resolution or updates to the submitter..." required></textarea>
+            <div class="route-input-group">
+              <label>Official Response / Resolution Notes:</label>
+              <textarea id="admin-fb-response" class="search-input" rows="3" placeholder="Provide feedback or update to the submitter (e.g. Maintenance team has inspected and repaired the facility)..." required></textarea>
+            </div>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary modal-cancel-btn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Response</button>
+          <button type="submit" class="btn btn-primary" style="min-width: 140px;">Send Official Response</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- 5. NEW: Custom Confirmation Pop-up Modal (replaces browser confirm) -->
+  <div id="admin-confirm-modal" class="modal-overlay">
+    <div class="modal-card confirm-modal-card">
+      <div class="modal-body" style="padding: 32px 24px; text-align: center;">
+        <div id="confirm-modal-icon" class="confirm-icon-box confirm-icon-danger">
+          ⚠️
+        </div>
+        <h3 id="confirm-modal-title" style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">
+          Confirm Action
+        </h3>
+        <p id="confirm-modal-message" style="font-size: 0.9rem; color: #64748b; line-height: 1.5; margin-bottom: 20px;">
+          Are you sure you want to proceed with this action? This operation cannot be undone.
+        </p>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+          <button type="button" class="btn btn-secondary" onclick="Admin.closeModal('admin-confirm-modal')" style="min-width: 110px;">
+            Cancel
+          </button>
+          <button type="button" id="confirm-modal-proceed-btn" class="btn btn-danger" style="min-width: 140px;">
+            Yes, Proceed
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. NEW: Detailed Facility & Record Inspector Modal -->
+  <div id="admin-detail-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 650px;">
+      <div class="modal-header">
+        <div class="modal-header-content">
+          <div class="modal-header-icon" id="detail-modal-header-icon">🔍</div>
+          <div>
+            <h3 id="detail-modal-title">Facility Details</h3>
+            <p id="detail-modal-subtitle">Comprehensive campus record information</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" title="Close Modal">&times;</button>
+      </div>
+      <div id="detail-modal-body" class="modal-body">
+        <!-- Injected via JavaScript -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary modal-cancel-btn">Close</button>
+        <button type="button" id="detail-modal-action-btn" class="btn btn-primary">Edit Record</button>
+      </div>
     </div>
   </div>
 

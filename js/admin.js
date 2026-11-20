@@ -97,6 +97,15 @@ const Admin = {
         if (e.target === overlay) overlay.classList.remove('active');
       });
     });
+
+    // Close modal on ESC key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-overlay.active').forEach(modal => {
+          modal.classList.remove('active');
+        });
+      }
+    });
   },
 
   async checkAuthStatus() {
@@ -271,6 +280,7 @@ const Admin = {
         </td>
         <td>
           <div style="display: flex; gap: 6px;">
+            <button class="btn btn-secondary btn-sm" onclick="Admin.viewLocationDetails(${loc.location_id})" title="Quick View">👁️ View</button>
             <button class="btn btn-secondary btn-sm" onclick="Admin.openEditLocation(${loc.location_id})">Edit</button>
             ${loc.is_archived
               ? `<button class="btn btn-primary btn-sm" onclick="Admin.restoreLocation(${loc.location_id})">Restore</button>`
@@ -443,15 +453,23 @@ const Admin = {
     }
   },
 
-  async archiveLocation(locationId) {
-    if (!confirm('Are you sure you want to archive this location?')) return;
-    try {
-      await API.deleteLocation(locationId, false);
-      this.notify('Location archived.', 'info');
-      this.loadLocations();
-    } catch (err) {
-      this.notify(err.message, 'error');
-    }
+  archiveLocation(locationId) {
+    const loc = this.locations.find(l => l.location_id === locationId);
+    const name = loc ? loc.location_name : 'this location';
+    this.showConfirmDialog(
+      'Archive Campus Location?',
+      `Are you sure you want to archive "${name}" (${loc?.building_code || ''})? It will be hidden from the public navigation map and directory until restored.`,
+      async () => {
+        try {
+          await API.deleteLocation(locationId, false);
+          this.notify('Location archived successfully.', 'info');
+          this.loadLocations();
+        } catch (err) {
+          this.notify(err.message, 'error');
+        }
+      },
+      true
+    );
   },
 
   async restoreLocation(locationId) {
@@ -499,7 +517,11 @@ const Admin = {
         <td><span style="background: #e2e8f0; font-size: 0.72rem; padding: 2px 6px; border-radius: 4px;">${r.room_type}</span></td>
         <td>${r.department || 'N/A'}</td>
         <td>
-          <button class="btn btn-danger btn-sm" onclick="Admin.deleteRoom(${r.room_id})">Delete</button>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-secondary btn-sm" onclick="Admin.viewRoomDetails(${r.room_id})" title="Quick View">👁️ View</button>
+            <button class="btn btn-secondary btn-sm" onclick="Admin.openEditRoom(${r.room_id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="Admin.deleteRoom(${r.room_id})">Delete</button>
+          </div>
         </td>
       </tr>
     `).join('');
@@ -510,6 +532,9 @@ const Admin = {
       const locRes = await API.getLocations();
       this.locations = locRes.locations || [];
     }
+
+    const titleEl = document.getElementById('admin-room-modal-title');
+    if (titleEl) titleEl.textContent = 'Register Campus Room / Office';
 
     document.getElementById('admin-room-id').value = '';
     document.getElementById('admin-room-number').value = '';
@@ -531,7 +556,40 @@ const Admin = {
     this.openModal('admin-room-modal');
   },
 
+  async openEditRoom(roomId) {
+    if (this.locations.length === 0) {
+      const locRes = await API.getLocations();
+      this.locations = locRes.locations || [];
+    }
+    const r = this.rooms.find(rm => rm.room_id === roomId);
+    if (!r) return;
+
+    const titleEl = document.getElementById('admin-room-modal-title');
+    if (titleEl) titleEl.textContent = 'Edit Campus Room / Office';
+
+    document.getElementById('admin-room-id').value = r.room_id;
+    document.getElementById('admin-room-number').value = r.room_number;
+    document.getElementById('admin-room-name').value = r.room_name;
+    document.getElementById('admin-room-floor').value = r.floor_level || 1;
+    document.getElementById('admin-room-type').value = r.room_type || 'Classroom';
+    document.getElementById('admin-room-dept').value = r.department || '';
+    document.getElementById('admin-room-desc').value = r.description || '';
+
+    const select = document.getElementById('admin-room-location');
+    select.innerHTML = '';
+    this.locations.forEach(l => {
+      const opt = document.createElement('option');
+      opt.value = l.location_id;
+      opt.textContent = `${l.building_code} - ${l.location_name}`;
+      if (l.location_id === r.location_id) opt.selected = true;
+      select.appendChild(opt);
+    });
+
+    this.openModal('admin-room-modal');
+  },
+
   async saveRoom() {
+    const id = document.getElementById('admin-room-id').value;
     const payload = {
       location_id: Number(document.getElementById('admin-room-location').value),
       room_number: document.getElementById('admin-room-number').value.trim(),
@@ -549,8 +607,13 @@ const Admin = {
     }
 
     try {
-      await API.createRoom(payload);
-      this.notify('Room registered successfully.', 'success');
+      if (id) {
+        await API.updateRoom(id, payload);
+        this.notify('Room updated successfully.', 'success');
+      } else {
+        await API.createRoom(payload);
+        this.notify('Room registered successfully.', 'success');
+      }
       this.closeModal('admin-room-modal');
       this.loadRooms();
     } catch (err) {
@@ -558,15 +621,23 @@ const Admin = {
     }
   },
 
-  async deleteRoom(roomId) {
-    if (!confirm('Are you sure you want to delete this room?')) return;
-    try {
-      await API.deleteRoom(roomId);
-      this.notify('Room deleted.', 'info');
-      this.loadRooms();
-    } catch (err) {
-      this.notify(err.message, 'error');
-    }
+  deleteRoom(roomId) {
+    const room = this.rooms.find(r => r.room_id === roomId);
+    const name = room ? `${room.room_number} - ${room.room_name}` : 'this room';
+    this.showConfirmDialog(
+      'Delete Room Record?',
+      `Are you sure you want to permanently delete "${name}" from the database?`,
+      async () => {
+        try {
+          await API.deleteRoom(roomId);
+          this.notify('Room deleted successfully.', 'info');
+          this.loadRooms();
+        } catch (err) {
+          this.notify(err.message, 'error');
+        }
+      },
+      true
+    );
   },
 
   // 4. Feedback Management
@@ -703,6 +774,140 @@ const Admin = {
   closeModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.remove('active');
+  },
+
+  showConfirmDialog(title, message, onProceed, isDanger = true) {
+    const modal = document.getElementById('admin-confirm-modal');
+    if (!modal) {
+      if (confirm(message)) onProceed();
+      return;
+    }
+
+    const titleEl = document.getElementById('confirm-modal-title');
+    const msgEl = document.getElementById('confirm-modal-message');
+    const iconEl = document.getElementById('confirm-modal-icon');
+    const proceedBtn = document.getElementById('confirm-modal-proceed-btn');
+
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+
+    if (iconEl) {
+      iconEl.className = `confirm-icon-box ${isDanger ? 'confirm-icon-danger' : 'confirm-icon-warning'}`;
+      iconEl.textContent = isDanger ? '⚠️' : 'ℹ️';
+    }
+
+    if (proceedBtn) {
+      proceedBtn.className = isDanger ? 'btn btn-danger' : 'btn btn-primary';
+      proceedBtn.textContent = isDanger ? 'Yes, Proceed' : 'Yes, Confirm';
+      proceedBtn.onclick = async () => {
+        this.closeModal('admin-confirm-modal');
+        await onProceed();
+      };
+    }
+
+    this.openModal('admin-confirm-modal');
+  },
+
+  viewLocationDetails(locationId) {
+    const loc = this.locations.find(l => l.location_id === locationId);
+    if (!loc) return;
+
+    const iconEl = document.getElementById('detail-modal-header-icon');
+    if (iconEl) iconEl.textContent = '🏛️';
+    document.getElementById('detail-modal-title').textContent = loc.location_name;
+    document.getElementById('detail-modal-subtitle').textContent = `Building Code: ${loc.building_code} • ${loc.category_name}`;
+
+    const bodyEl = document.getElementById('detail-modal-body');
+    bodyEl.innerHTML = `
+      ${loc.primary_image ? `
+        <div style="width: 100%; height: 210px; border-radius: 12px; overflow: hidden; margin-bottom: 8px; border: 1px solid var(--slate-200); box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+          <img src="${loc.primary_image}" alt="${loc.location_name}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.parentElement.style.display='none'" />
+        </div>
+      ` : ''}
+
+      <div class="modal-section-card">
+        <div class="modal-section-title"><span>📋</span> Overview & Purpose</div>
+        <p style="font-size: 0.9rem; color: #334155; line-height: 1.5;">${loc.description || 'No description provided.'}</p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="modal-section-card">
+          <div class="modal-section-title"><span>📍</span> GPS Coordinates</div>
+          <div style="font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #166534; line-height: 1.6;">
+            Latitude: ${Number(loc.latitude).toFixed(6)}° N<br>
+            Longitude: ${Number(loc.longitude).toFixed(6)}° E
+          </div>
+        </div>
+        <div class="modal-section-card">
+          <div class="modal-section-title"><span>🏢</span> Facility Specs</div>
+          <div style="font-size: 0.82rem; color: #475569; line-height: 1.6;">
+            Floors: <strong>${loc.floor_count} Floor(s)</strong><br>
+            Hours: <strong>${loc.operating_hours || '8:00 AM - 5:00 PM'}</strong><br>
+            Access: <strong>${loc.is_accessible ? '♿ Accessible' : 'Standard'}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-section-card">
+        <div class="modal-section-title"><span>📞</span> Official Contacts</div>
+        <div style="font-size: 0.82rem; color: #475569; line-height: 1.6;">
+          Phone: <strong>${loc.contact_info || 'Not specified'}</strong><br>
+          Email: <strong>${loc.contact_email || 'Not specified'}</strong>
+        </div>
+      </div>
+    `;
+
+    const actionBtn = document.getElementById('detail-modal-action-btn');
+    actionBtn.textContent = 'Edit Building';
+    actionBtn.onclick = () => {
+      this.closeModal('admin-detail-modal');
+      this.openEditLocation(locationId);
+    };
+
+    this.openModal('admin-detail-modal');
+  },
+
+  viewRoomDetails(roomId) {
+    const r = this.rooms.find(rm => rm.room_id === roomId);
+    if (!r) return;
+
+    const iconEl = document.getElementById('detail-modal-header-icon');
+    if (iconEl) iconEl.textContent = '🚪';
+    document.getElementById('detail-modal-title').textContent = `${r.room_number} - ${r.room_name}`;
+    document.getElementById('detail-modal-subtitle').textContent = `${r.building_code} - ${r.location_name} (Floor ${r.floor_level})`;
+
+    const bodyEl = document.getElementById('detail-modal-body');
+    bodyEl.innerHTML = `
+      <div class="modal-section-card">
+        <div class="modal-section-title"><span>🏷️</span> Classification & Floor</div>
+        <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+          <span class="role-pill" style="background: #e0f2fe; color: #0369a1; font-weight: 700; padding: 4px 10px; border-radius: 999px;">${r.room_type}</span>
+          <span class="role-pill" style="background: #dcfce7; color: #166534; font-weight: 700; padding: 4px 10px; border-radius: 999px;">Floor Level ${r.floor_level}</span>
+        </div>
+        <p style="font-size: 0.88rem; color: #334155;"><strong>Department:</strong> ${r.department || 'General University Assignment'}</p>
+      </div>
+
+      <div class="modal-section-card">
+        <div class="modal-section-title"><span>🛠️</span> Equipment & Specifications</div>
+        <p style="font-size: 0.88rem; color: #334155; line-height: 1.5;">${r.description || 'No equipment or special specifications listed.'}</p>
+      </div>
+
+      <div class="modal-section-card">
+        <div class="modal-section-title"><span>🏢</span> Parent Campus Facility</div>
+        <div style="font-size: 0.85rem; color: #475569;">
+          Located in: <strong>${r.location_name}</strong> (${r.building_code})
+        </div>
+      </div>
+    `;
+
+    const actionBtn = document.getElementById('detail-modal-action-btn');
+    actionBtn.textContent = 'Edit Room';
+    actionBtn.onclick = () => {
+      this.closeModal('admin-detail-modal');
+      this.openEditRoom(roomId);
+    };
+
+    this.openModal('admin-detail-modal');
   },
 
   notify(message, type = 'info') {
