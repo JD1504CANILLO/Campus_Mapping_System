@@ -8,7 +8,7 @@ const seedDatabase = require('./src/db/seed');
 seedDatabase();
 
 const router = new Router();
-const publicDir = path.join(__dirname, 'public');
+const publicDir = __dirname;
 
 // Register all modular API routes
 require('./src/routes/authRoutes')(router);

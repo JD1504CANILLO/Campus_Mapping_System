@@ -93,7 +93,8 @@ class Router {
 
     // Serve static files if not matched
     if (publicDir && req.method === 'GET') {
-      let filePath = path.join(publicDir, pathname === '/' ? 'index.html' : pathname);
+      let reqFile = pathname === '/' ? 'index.php' : pathname;
+      let filePath = path.join(publicDir, reqFile);
 
       // Security check: avoid directory traversal
       if (!filePath.startsWith(publicDir)) {
@@ -103,14 +104,14 @@ class Router {
 
       if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
         const ext = path.extname(filePath).toLowerCase();
-        const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+        const contentType = ext === '.php' ? 'text/html; charset=utf-8' : (MIME_TYPES[ext] || 'application/octet-stream');
         res.writeHead(200, { 'Content-Type': contentType });
         fs.createReadStream(filePath).pipe(res);
         return;
       }
 
-      // Single Page Application fallback: if requesting HTML route, serve index.html
-      const indexPath = path.join(publicDir, 'index.html');
+      // Single Page Application fallback: if requesting HTML route, serve index.php
+      const indexPath = path.join(publicDir, 'index.php');
       if (fs.existsSync(indexPath) && !pathname.startsWith('/api/')) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         fs.createReadStream(indexPath).pipe(res);
