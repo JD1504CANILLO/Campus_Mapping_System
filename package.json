@@ -1,0 +1,21 @@
+{
+  "name": "cvsu-campus-nav",
+  "version": "1.0.0",
+  "description": "Cavite State University Silang Campus - Smart Campus Navigation & Information System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node src/db/seed.js",
+    "test": "node test.js"
+  },
+  "keywords": [
+    "campus-navigation",
+    "gps",
+    "maps",
+    "cvsu",
+    "silang-campus",
+    "university"
+  ],
+  "author": "Antigravity Development Team",
+  "license": "ISC"
+}
