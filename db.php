@@ -1,10 +1,9 @@
 <?php
 // Cavite State University - Silang Campus
-// Smart Database Connection with Dual MySQL & SQLite Engine
+// Dedicated MySQL / MariaDB Database Connection (Pure MySQL)
 
 class CampusDB {
     private static ?PDO $pdo = null;
-    private static string $driver = 'unknown';
 
     public static function getConnection(): PDO {
         if (self::$pdo !== null) {
@@ -16,77 +15,65 @@ class CampusDB {
         $mysqlPass = '';
         $mysqlDb   = 'campus_navigation';
 
-        // 1. Attempt MySQL / MariaDB connection (Standard XAMPP)
         try {
-            // First check if server is reachable
-            $testPdo = new PDO("mysql:host=$mysqlHost;charset=utf8mb4", $mysqlUser, $mysqlPass, [
+            // Connect to MySQL Server
+            $initPdo = new PDO("mysql:host=$mysqlHost;charset=utf8mb4", $mysqlUser, $mysqlPass, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_TIMEOUT => 2
+                PDO::ATTR_TIMEOUT => 3
             ]);
 
-            // Ensure database exists
-            $testPdo->exec("CREATE DATABASE IF NOT EXISTS `$mysqlDb` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;");
-            
-            // Connect to database
+            // Ensure MySQL Database exists
+            $initPdo->exec("CREATE DATABASE IF NOT EXISTS `$mysqlDb` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;");
+
+            // Connect to campus_navigation MySQL database
             self::$pdo = new PDO("mysql:host=$mysqlHost;dbname=$mysqlDb;charset=utf8mb4", $mysqlUser, $mysqlPass, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false
             ]);
-            self::$driver = 'mysql';
 
-            // Check if tables exist, auto-seed if empty
+            // Check if tables exist; if empty, automatically import database.sql
             $check = self::$pdo->query("SHOW TABLES LIKE 'campus_locations'");
             if ($check->rowCount() === 0) {
-                self::initMySQLSchema();
+                self::initSchema();
             }
 
             return self::$pdo;
         } catch (Throwable $e) {
-            // MySQL is not running or not accessible; seamlessly fallback to SQLite
-            // This prevents system crashes in XAMPP when MySQL service isn't started
+            if (isset($_GET['action'])) {
+                header('Content-Type: application/json; charset=utf-8');
+                http_response_code(500);
+                echo json_encode([
+                    'success' => false,
+                    'error' => 'Cannot connect to MySQL. Paki-Start po ang MySQL sa XAMPP Control Panel.',
+                    'details' => $e->getMessage()
+                ]);
+                exit;
+            }
+
+            header('Content-Type: text/html; charset=utf-8');
+            http_response_code(500);
+            echo "<div style='font-family: system-ui, sans-serif; max-width: 650px; margin: 40px auto; padding: 24px; border: 2px solid #ef4444; border-radius: 12px; background: #fef2f2; color: #991b1b;'>";
+            echo "<h2 style='margin-top: 0;'>⚠️ MySQL Database Not Started</h2>";
+            echo "<p>Ang <strong>CvSU Silang Campus Navigation System</strong> ay naka-set para sa <strong>MySQL Database</strong> lamang alinsunod sa iyong requirement.</p>";
+            echo "<p>Paki-click ang <strong>Start</strong> button sa tapat ng <strong>MySQL</strong> sa iyong <strong>XAMPP Control Panel</strong>.</p>";
+            echo "<div style='background: white; border: 1px solid #fca5a5; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 0.85rem; color: #b91c1c;'>";
+            echo "Error Details: " . htmlspecialchars($e->getMessage());
+            echo "</div>";
+            echo "<p style='margin-bottom: 0; margin-top: 16px;'><a href='' onclick='window.location.reload(); return false;' style='background: #166534; color: white; padding: 10px 18px; border-radius: 6px; text-decoration: none; font-weight: bold; display: inline-block;'>🔄 I-refresh ang Page</a></p>";
+            echo "</div>";
+            exit;
         }
-
-        // 2. Portable SQLite fallback (Zero-configuration, always works)
-        $sqliteDir = __DIR__ . DIRECTORY_SEPARATOR . 'data';
-        if (!is_dir($sqliteDir)) {
-            mkdir($sqliteDir, 0777, true);
-        }
-        $sqliteFile = $sqliteDir . DIRECTORY_SEPARATOR . 'campus_navigation.db';
-
-        self::$pdo = new PDO("sqlite:" . $sqliteFile, null, null, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-        ]);
-        self::$pdo->exec("PRAGMA foreign_keys = ON;");
-        self::$driver = 'sqlite';
-
-        // Check if SQLite schema exists
-        $check = self::$pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='campus_locations'");
-        if (!$check->fetch()) {
-            self::initSQLiteSchema();
-        }
-
-        return self::$pdo;
     }
 
     public static function getDriver(): string {
-        self::getConnection();
-        return self::$driver;
+        return 'mysql';
     }
 
-    private static function initMySQLSchema(): void {
+    private static function initSchema(): void {
         $sqlPath = __DIR__ . DIRECTORY_SEPARATOR . 'database.sql';
         if (file_exists($sqlPath)) {
             $sql = file_get_contents($sqlPath);
-            self::$pdo->exec($sql);
-        }
-    }
-
-    private static function initSQLiteSchema(): void {
-        $schemaPath = __DIR__ . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'db' . DIRECTORY_SEPARATOR . 'schema.sql';
-        if (file_exists($schemaPath)) {
-            $sql = file_get_contents($schemaPath);
             self::$pdo->exec($sql);
         }
     }
