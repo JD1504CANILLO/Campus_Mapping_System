@@ -48,22 +48,14 @@ CampusDB::getConnection();
         <button class="nav-tab-btn" data-tab="feedback">
           <span>📝</span> <span>Reports & Feedback</span>
         </button>
-        <button class="nav-tab-btn" data-tab="admin">
-          <span>⚙️</span> <span>Admin Dashboard</span>
-        </button>
       </nav>
 
-      <!-- Right Header Actions: Live Clock, Quick Role Switcher & User Profile -->
+      <!-- Right Header Actions: Live Clock & User Auth -->
       <div class="header-user-section">
         <div id="live-clock" style="font-size: 0.82rem; font-family: monospace; color: var(--gold-500); font-weight: 700;"></div>
-        
-        <!-- Quick Role Switcher for instant live evaluation of all roles -->
-        <select id="quick-role-select" class="quick-role-select" title="Switch User Role for Evaluation">
-          <option value="guest">Role: Guest Visitor</option>
-          <option value="student">Role: Student (Juan Dela Cruz)</option>
-          <option value="faculty">Role: Faculty (Prof. Salvador)</option>
-          <option value="admin">Role: Administrator (Admin Suite)</option>
-        </select>
+
+        <!-- Admin Portal Link -->
+        <a href="admin.php" class="btn btn-secondary btn-sm" style="text-decoration: none; font-size: 0.78rem;" title="Go to Admin Portal">⚙️ Admin Portal</a>
 
         <div id="header-user-display" class="user-badge" onclick="App.openModal('auth-modal')" style="cursor: pointer;" title="Click to Sign in or view profile">
           <span class="role-pill guest">Visitor</span>
@@ -303,181 +295,6 @@ CampusDB::getConnection();
       </div>
     </section>
 
-    <!-- 5. ADMINISTRATOR DASHBOARD TAB -->
-    <section id="tab-pane-admin" class="tab-pane">
-      <div class="admin-container">
-        <div class="page-intro-header">
-          <div>
-            <h2>Campus Administration Dashboard</h2>
-            <p>Manage campus buildings, GPS coordinates, room allocations, feedback status, and user records.</p>
-          </div>
-        </div>
-
-        <!-- Admin Subnav -->
-        <div class="admin-subnav">
-          <button class="admin-subnav-btn active" data-subtab="overview">System Analytics</button>
-          <button class="admin-subnav-btn" data-subtab="locations">Manage Locations & GPS</button>
-          <button class="admin-subnav-btn" data-subtab="rooms">Manage Rooms & Offices</button>
-          <button class="admin-subnav-btn" data-subtab="feedback">Review Feedback & Reports</button>
-          <button class="admin-subnav-btn" data-subtab="users">User Accounts & Roles</button>
-        </div>
-
-        <!-- Subtab 1: Overview & Metrics -->
-        <div id="admin-tab-overview" class="admin-subtab-pane">
-          <div class="metrics-row">
-            <div class="metric-card">
-              <div class="metric-info">
-                <h4>Campus Buildings</h4>
-                <div id="metric-total-locations" class="metric-num">0</div>
-              </div>
-              <div class="metric-icon-box" style="background: var(--primary-100); color: var(--primary-800);">🏢</div>
-            </div>
-
-            <div class="metric-card">
-              <div class="metric-info">
-                <h4>Registered Rooms</h4>
-                <div id="metric-total-rooms" class="metric-num">0</div>
-              </div>
-              <div class="metric-icon-box" style="background: #e0f2fe; color: #0369a1;">🚪</div>
-            </div>
-
-            <div class="metric-card">
-              <div class="metric-info">
-                <h4>System Users</h4>
-                <div id="metric-total-users" class="metric-num">0</div>
-              </div>
-              <div class="metric-icon-box" style="background: #fef3c7; color: #b45309;">👥</div>
-            </div>
-
-            <div class="metric-card">
-              <div class="metric-info">
-                <h4>Navigations Logged</h4>
-                <div id="metric-total-trips" class="metric-num">0</div>
-              </div>
-              <div class="metric-icon-box" style="background: #f3e8ff; color: #7e22ce;">🧭</div>
-            </div>
-
-            <div class="metric-card">
-              <div class="metric-info">
-                <h4>Pending Feedback</h4>
-                <div id="metric-pending-feedback" class="metric-num">0</div>
-              </div>
-              <div class="metric-icon-box" style="background: #fee2e2; color: #b91c1c;">📋</div>
-            </div>
-
-            <div class="metric-card">
-              <div class="metric-info">
-                <h4>Accessibility Rate</h4>
-                <div id="metric-accessibility-rate" class="metric-num">100%</div>
-              </div>
-              <div class="metric-icon-box" style="background: #dcfce7; color: #15803d;">♿</div>
-            </div>
-          </div>
-
-          <div style="background: white; border-radius: var(--radius-lg); padding: 20px; border: 1px solid var(--slate-200); box-shadow: var(--shadow-sm);">
-            <h3 style="font-size: 1.05rem; color: #0f172a; margin-bottom: 12px;">Top Navigated Campus Destinations</h3>
-            <div id="admin-top-destinations-list"></div>
-          </div>
-        </div>
-
-        <!-- Subtab 2: Manage Locations -->
-        <div id="admin-tab-locations" class="admin-subtab-pane" style="display: none;">
-          <div class="data-table-wrapper">
-            <div class="table-header-bar">
-              <h3 style="font-size: 1.05rem; color: var(--slate-800);">Campus Locations & GPS Coordinates</h3>
-              <button class="btn btn-primary btn-sm" onclick="Admin.openAddLocationModal()">
-                + Add New Location
-              </button>
-            </div>
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Location / Building Name</th>
-                  <th>Category</th>
-                  <th>GPS Coordinates (Lat, Lng)</th>
-                  <th>Floors</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="admin-locations-table-body"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Subtab 3: Manage Rooms -->
-        <div id="admin-tab-rooms" class="admin-subtab-pane" style="display: none;">
-          <div class="data-table-wrapper">
-            <div class="table-header-bar">
-              <h3 style="font-size: 1.05rem; color: var(--slate-800);">Rooms, Laboratories & Offices</h3>
-              <button class="btn btn-primary btn-sm" onclick="Admin.openAddRoomModal()">
-                + Add New Room
-              </button>
-            </div>
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Room #</th>
-                  <th>Room Name</th>
-                  <th>Building Location</th>
-                  <th>Floor</th>
-                  <th>Room Type</th>
-                  <th>Department</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="admin-rooms-table-body"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Subtab 4: Manage Feedback -->
-        <div id="admin-tab-feedback" class="admin-subtab-pane" style="display: none;">
-          <div class="data-table-wrapper">
-            <div class="table-header-bar">
-              <h3 style="font-size: 1.05rem; color: var(--slate-800);">User Suggestions & Incident Reports</h3>
-            </div>
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Subject & Details</th>
-                  <th>Target Facility</th>
-                  <th>Submitted By</th>
-                  <th>Rating</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="admin-feedback-table-body"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Subtab 5: Manage Users -->
-        <div id="admin-tab-users" class="admin-subtab-pane" style="display: none;">
-          <div class="data-table-wrapper">
-            <div class="table-header-bar">
-              <h3 style="font-size: 1.05rem; color: var(--slate-800);">Registered User Accounts & Roles</h3>
-            </div>
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Full Name</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Department</th>
-                  <th>Account Status</th>
-                  <th>Change Role</th>
-                </tr>
-              </thead>
-              <tbody id="admin-users-table-body"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
-
   </main>
 
   <!-- ==================== MODALS ==================== -->
@@ -547,199 +364,9 @@ CampusDB::getConnection();
     </div>
   </div>
 
-  <!-- 3. Admin Location Add/Edit Modal (with Coordinate Picker) -->
-  <div id="admin-location-modal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="admin-loc-modal-title">Campus Location Details</h3>
-        <button class="modal-close-btn">&times;</button>
-      </div>
-      <form id="admin-location-form">
-        <div class="modal-body">
-          <input type="hidden" id="admin-loc-id" />
+  <!-- 3. Admin Location Add/Edit Modal (with Coordinate Picker) - REMOVED (moved to admin.php) -->
 
-          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Building / Location Name:</label>
-              <input type="text" id="admin-loc-name" class="search-input" required />
-            </div>
-            <div class="route-input-group">
-              <label>Building Code:</label>
-              <input type="text" id="admin-loc-code" class="search-input" placeholder="ACAD-04" required />
-            </div>
-          </div>
-
-          <div class="route-input-group">
-            <label>Classification Category:</label>
-            <select id="admin-loc-category" class="select-control" required></select>
-          </div>
-
-          <div class="route-input-group">
-            <label>Description & Purpose:</label>
-            <textarea id="admin-loc-desc" class="search-input" rows="2"></textarea>
-          </div>
-
-          <div style="background: var(--primary-50); border: 1.5px solid var(--primary-100); padding: 12px; border-radius: var(--radius-md);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <label style="font-weight: 700; color: var(--primary-800); font-size: 0.8rem;">GPS Location Coordinates:</label>
-              <button type="button" class="btn btn-gold btn-sm" onclick="Admin.pickCoordinatesForLocation()">
-                🎯 Pick Coordinates on Map
-              </button>
-            </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-              <div class="route-input-group">
-                <label>Latitude:</label>
-                <input type="number" step="any" id="admin-loc-lat" class="search-input" required />
-              </div>
-              <div class="route-input-group">
-                <label>Longitude:</label>
-                <input type="number" step="any" id="admin-loc-lng" class="search-input" required />
-              </div>
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Number of Floors:</label>
-              <input type="number" id="admin-loc-floors" min="1" max="10" value="1" class="search-input" />
-            </div>
-            <div class="route-input-group">
-              <label>Operating Hours:</label>
-              <input type="text" id="admin-loc-hours" class="search-input" value="8:00 AM - 5:00 PM (Mon-Fri)" />
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Contact Phone:</label>
-              <input type="text" id="admin-loc-contact" class="search-input" />
-            </div>
-            <div class="route-input-group">
-              <label>Official Email:</label>
-              <input type="email" id="admin-loc-email" class="search-input" />
-            </div>
-          </div>
-
-          <div class="route-input-group">
-            <label>Primary Image URL:</label>
-            <input type="url" id="admin-loc-image" class="search-input" placeholder="https://..." />
-          </div>
-
-          <label class="accessibility-toggle">
-            <input type="checkbox" id="admin-loc-accessible" checked />
-            <span>Wheelchair accessible ramps and access paths available</span>
-          </label>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary modal-cancel-btn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Campus Location</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 4. Admin Room Add Modal -->
-  <div id="admin-room-modal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>Register Campus Room / Office</h3>
-        <button class="modal-close-btn">&times;</button>
-      </div>
-      <form id="admin-room-form">
-        <div class="modal-body">
-          <input type="hidden" id="admin-room-id" />
-
-          <div class="route-input-group">
-            <label>Campus Building:</label>
-            <select id="admin-room-location" class="select-control" required></select>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Room Number:</label>
-              <input type="text" id="admin-room-number" class="search-input" placeholder="e.g., 301" required />
-            </div>
-            <div class="route-input-group">
-              <label>Room / Office Name:</label>
-              <input type="text" id="admin-room-name" class="search-input" placeholder="e.g., IT Computer Lab 4" required />
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="route-input-group">
-              <label>Floor Level:</label>
-              <input type="number" id="admin-room-floor" min="1" max="10" value="1" class="search-input" required />
-            </div>
-            <div class="route-input-group">
-              <label>Room Type:</label>
-              <select id="admin-room-type" class="select-control">
-                <option value="Classroom">Classroom</option>
-                <option value="Laboratory">Laboratory</option>
-                <option value="Office">Office</option>
-                <option value="Facility">Facility</option>
-                <option value="Clinic">Clinic</option>
-                <option value="Library">Library</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="route-input-group">
-            <label>Department / In-Charge:</label>
-            <input type="text" id="admin-room-dept" class="search-input" placeholder="e.g., Department of Information Technology" />
-          </div>
-
-          <div class="route-input-group">
-            <label>Description / Equipment:</label>
-            <textarea id="admin-room-desc" class="search-input" rows="2" placeholder="e.g., 40 Desktop PCs with Cisco routers"></textarea>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary modal-cancel-btn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Room</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 5. Admin Feedback Response Modal -->
-  <div id="admin-feedback-modal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>Respond to Campus Report</h3>
-        <button class="modal-close-btn">&times;</button>
-      </div>
-      <form id="admin-feedback-form">
-        <div class="modal-body">
-          <input type="hidden" id="admin-fb-id" />
-          <div>
-            <h4 id="admin-fb-subject" style="font-size: 1rem; color: #0f172a; margin-bottom: 4px;"></h4>
-            <p id="admin-fb-message" style="font-size: 0.85rem; color: #475569; background: #f8fafc; padding: 10px; border-radius: 6px;"></p>
-          </div>
-
-          <div class="route-input-group">
-            <label>Change Status:</label>
-            <select id="admin-fb-status" class="select-control">
-              <option value="pending">Pending</option>
-              <option value="under_review">Under Review / Maintenance Dispatched</option>
-              <option value="resolved">Resolved / Action Completed</option>
-              <option value="archived">Archived</option>
-            </select>
-          </div>
-
-          <div class="route-input-group">
-            <label>Official Administrator Response:</label>
-            <textarea id="admin-fb-response" class="search-input" rows="3" placeholder="Explain the resolution or updates to the submitter..." required></textarea>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary modal-cancel-btn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Response</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 6. Auth Modal (Sign In / Register) -->
+  <!-- 3. Auth Modal (Sign In / Register) -->
   <div id="auth-modal" class="modal-overlay">
     <div class="modal-card" style="max-width: 440px;">
       <div class="modal-header">
@@ -758,11 +385,11 @@ CampusDB::getConnection();
           <form id="auth-login-form" style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
             <div class="route-input-group">
               <label>Email Address:</label>
-              <input type="email" id="auth-login-email" class="search-input" value="admin@cvsu.edu.ph" required />
+              <input type="email" id="auth-login-email" class="search-input" placeholder="student@cvsu.edu.ph" required />
             </div>
             <div class="route-input-group">
               <label>Password:</label>
-              <input type="password" id="auth-login-pass" class="search-input" value="Admin@1234" required />
+              <input type="password" id="auth-login-pass" class="search-input" placeholder="••••••••" required />
             </div>
             <button type="submit" class="btn btn-primary btn-block">Sign In</button>
           </form>
@@ -826,7 +453,6 @@ CampusDB::getConnection();
   <script src="js/navigation.js"></script>
   <script src="js/directory.js"></script>
   <script src="js/feedback.js"></script>
-  <script src="js/admin.js"></script>
   <script src="js/app.js"></script>
 
 </body>

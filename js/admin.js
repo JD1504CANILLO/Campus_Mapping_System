@@ -1,4 +1,4 @@
-// Administrator Dashboard & System Records Manager
+// Dedicated Administrator Dashboard & Management Console (admin.js)
 
 const Admin = {
   currentSubtab: 'overview',
@@ -8,22 +8,55 @@ const Admin = {
   rooms: [],
   feedbackList: [],
   usersList: [],
+  pickerMap: null,
+  pickerMarker: null,
+  tempPickedLat: 14.241160,
+  tempPickedLng: 120.979009,
 
   init() {
     this.bindEvents();
+    this.checkAuthStatus();
   },
 
   bindEvents() {
-    // Admin subnav tabs
-    const subnavBtns = document.querySelectorAll('.admin-subnav-btn');
-    subnavBtns.forEach(btn => {
+    // Admin Subnav Buttons
+    document.querySelectorAll('.admin-subnav-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const tab = e.currentTarget.getAttribute('data-subtab');
         this.switchSubtab(tab);
       });
     });
 
-    // Add Location Form
+    // Admin Direct Login Form
+    const loginForm = document.getElementById('admin-direct-login-form');
+    if (loginForm) {
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('admin-login-email').value.trim();
+        const pass = document.getElementById('admin-login-password').value;
+        await this.handleLogin(email, pass);
+      });
+    }
+
+    // Quick Admin Login Button
+    const quickBtn = document.getElementById('btn-quick-admin-login');
+    if (quickBtn) {
+      quickBtn.addEventListener('click', async () => {
+        await this.handleLogin('admin@cvsu.edu.ph', 'Admin@1234');
+      });
+    }
+
+    // Logout Button
+    const logoutBtn = document.getElementById('btn-admin-logout');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        API.clearAuth();
+        this.notify('Logged out from administrative console.', 'info');
+        this.checkAuthStatus();
+      });
+    }
+
+    // Location Form
     const locForm = document.getElementById('admin-location-form');
     if (locForm) {
       locForm.addEventListener('submit', (e) => {
@@ -32,7 +65,7 @@ const Admin = {
       });
     }
 
-    // Add Room Form
+    // Room Form
     const roomForm = document.getElementById('admin-room-form');
     if (roomForm) {
       roomForm.addEventListener('submit', (e) => {
@@ -48,6 +81,71 @@ const Admin = {
         e.preventDefault();
         this.saveFeedbackResponse();
       });
+    }
+
+    // Close Modals
+    document.querySelectorAll('.modal-close-btn, .modal-cancel-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const modal = e.target.closest('.modal-overlay');
+        if (modal) modal.classList.remove('active');
+      });
+    });
+
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) overlay.classList.remove('active');
+      });
+    });
+  },
+
+  async checkAuthStatus() {
+    const loginScreen = document.getElementById('admin-login-screen');
+    const dashboardScreen = document.getElementById('admin-dashboard-screen');
+    const userBadge = document.getElementById('admin-user-badge');
+    const userName = document.getElementById('admin-user-name');
+
+    if (API.token) {
+      try {
+        const user = await API.getMe();
+        if (user && ['admin', 'faculty'].includes(user.role)) {
+          if (loginScreen) loginScreen.style.display = 'none';
+          if (dashboardScreen) dashboardScreen.style.display = 'block';
+          if (userBadge) {
+            userBadge.style.display = 'flex';
+            if (userName) userName.textContent = user.full_name;
+          }
+          this.switchSubtab(this.currentSubtab);
+          return;
+        }
+      } catch {}
+    }
+
+    // Not authenticated as Admin
+    if (loginScreen) loginScreen.style.display = 'flex';
+    if (dashboardScreen) dashboardScreen.style.display = 'none';
+    if (userBadge) userBadge.style.display = 'none';
+  },
+
+  async handleLogin(email, password) {
+    try {
+      this.setLoading(true, 'Verifying administrator credentials...');
+      const response = await API.login(email, password);
+
+      if (!response.success || !response.user) {
+        throw new Error(response.error || 'Authentication failed.');
+      }
+
+      if (!['admin', 'faculty'].includes(response.user.role)) {
+        API.clearAuth();
+        throw new Error('Access denied. Administrator privileges required.');
+      }
+
+      this.notify(`Authenticated as ${response.user.full_name}`, 'success');
+      this.checkAuthStatus();
+    } catch (err) {
+      this.notify(err.message, 'error');
+    } finally {
+      this.setLoading(false);
     }
   },
 
@@ -68,29 +166,19 @@ const Admin = {
     else if (tab === 'users') this.loadUsers();
   },
 
-  async loadDashboard() {
-    // Check role
-    if (!API.currentUser || !['admin', 'faculty'].includes(API.currentUser.role)) {
-      window.App.notify('Administrator or Faculty login required for this module.', 'warning');
-      window.App.openModal('auth-modal');
-      return;
-    }
-    this.switchSubtab(this.currentSubtab);
-  },
-
   // 1. Overview Tab
   async loadOverview() {
     try {
-      window.App.setLoading(true, 'Loading system analytics...');
+      this.setLoading(true, 'Loading system analytics...');
       const response = await API.getAnalyticsDashboard();
       if (!response.success) throw new Error(response.error);
 
       this.stats = response.stats;
       this.renderOverviewMetrics(response.stats);
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     } finally {
-      window.App.setLoading(false);
+      this.setLoading(false);
     }
   },
 
@@ -102,11 +190,10 @@ const Admin = {
     document.getElementById('metric-pending-feedback').textContent = stats.pendingFeedback;
     document.getElementById('metric-accessibility-rate').textContent = `${stats.accessibilityRate}%`;
 
-    // Top Destinations
     const topContainer = document.getElementById('admin-top-destinations-list');
     if (topContainer) {
       if (!stats.topDestinations || stats.topDestinations.length === 0) {
-        topContainer.innerHTML = '<p style="color: #64748b; font-size: 0.85rem;">No trips logged yet.</p>';
+        topContainer.innerHTML = '<p style="color: #64748b; font-size: 0.85rem;">No navigation trips recorded yet.</p>';
       } else {
         const maxVisits = Math.max(...stats.topDestinations.map(d => d.visit_count), 1);
         topContainer.innerHTML = stats.topDestinations.map(d => {
@@ -130,7 +217,7 @@ const Admin = {
   // 2. Locations Management
   async loadLocations() {
     try {
-      window.App.setLoading(true, 'Loading campus locations...');
+      this.setLoading(true, 'Loading campus locations...');
       const [locRes, catRes] = await Promise.all([
         API.getLocations({ include_archived: 'true' }),
         API.getCategories()
@@ -140,9 +227,9 @@ const Admin = {
       this.categories = catRes.categories || [];
       this.renderLocationsTable();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     } finally {
-      window.App.setLoading(false);
+      this.setLoading(false);
     }
   },
 
@@ -203,7 +290,6 @@ const Admin = {
     document.getElementById('admin-loc-image').value = '';
     document.getElementById('admin-loc-accessible').checked = true;
 
-    // Populate category dropdown
     const select = document.getElementById('admin-loc-category');
     select.innerHTML = '';
     this.categories.forEach(c => {
@@ -213,7 +299,7 @@ const Admin = {
       select.appendChild(opt);
     });
 
-    window.App.openModal('admin-location-modal');
+    this.openModal('admin-location-modal');
   },
 
   openEditLocation(locationId) {
@@ -244,24 +330,70 @@ const Admin = {
       select.appendChild(opt);
     });
 
-    window.App.openModal('admin-location-modal');
+    this.openModal('admin-location-modal');
   },
 
-  pickCoordinatesForLocation() {
-    window.App.closeModal('admin-location-modal');
-    window.App.switchTab('map');
-    window.App.notify('Click anywhere on the map or drag the target pin to set coordinates.', 'info');
+  // Map Coordinate Picker in Admin
+  openMapCoordinatePicker() {
+    this.tempPickedLat = parseFloat(document.getElementById('admin-loc-lat').value) || 14.241160;
+    this.tempPickedLng = parseFloat(document.getElementById('admin-loc-lng').value) || 120.979009;
 
-    const curLat = parseFloat(document.getElementById('admin-loc-lat').value) || 14.241160;
-    const curLng = parseFloat(document.getElementById('admin-loc-lng').value) || 120.979009;
+    this.openModal('admin-map-picker-modal');
 
-    CampusMap.startCoordinatePicking(curLat, curLng, (pickedLat, pickedLng) => {
-      document.getElementById('admin-loc-lat').value = pickedLat.toFixed(6);
-      document.getElementById('admin-loc-lng').value = pickedLng.toFixed(6);
-      window.App.notify(`Coordinates picked: ${pickedLat.toFixed(6)}, ${pickedLng.toFixed(6)}`, 'success');
-      CampusMap.stopCoordinatePicking();
-      window.App.openModal('admin-location-modal');
-    });
+    setTimeout(() => {
+      if (!this.pickerMap) {
+        this.pickerMap = L.map('admin-map-picker', {
+          center: [this.tempPickedLat, this.tempPickedLng],
+          zoom: 18
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 21,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(this.pickerMap);
+
+        const pinIcon = L.divIcon({
+          className: 'target-pin',
+          html: '<div style="background: #dc2626; color: white; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; border: 3px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.4); cursor: grab;">🎯</div>',
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
+        });
+
+        this.pickerMarker = L.marker([this.tempPickedLat, this.tempPickedLng], {
+          icon: pinIcon,
+          draggable: true
+        }).addTo(this.pickerMap);
+
+        this.pickerMarker.on('dragend', (e) => {
+          const pos = e.target.getLatLng();
+          this.updatePickerDisplay(pos.lat, pos.lng);
+        });
+
+        this.pickerMap.on('click', (e) => {
+          this.pickerMarker.setLatLng(e.latlng);
+          this.updatePickerDisplay(e.latlng.lat, e.latlng.lng);
+        });
+      } else {
+        this.pickerMap.invalidateSize();
+        this.pickerMap.setView([this.tempPickedLat, this.tempPickedLng], 18);
+        this.pickerMarker.setLatLng([this.tempPickedLat, this.tempPickedLng]);
+      }
+      this.updatePickerDisplay(this.tempPickedLat, this.tempPickedLng);
+    }, 200);
+  },
+
+  updatePickerDisplay(lat, lng) {
+    this.tempPickedLat = lat;
+    this.tempPickedLng = lng;
+    document.getElementById('picker-display-lat').textContent = lat.toFixed(6);
+    document.getElementById('picker-display-lng').textContent = lng.toFixed(6);
+  },
+
+  confirmPickedCoordinates() {
+    document.getElementById('admin-loc-lat').value = this.tempPickedLat.toFixed(6);
+    document.getElementById('admin-loc-lng').value = this.tempPickedLng.toFixed(6);
+    this.closeModal('admin-map-picker-modal');
+    this.notify(`Coordinates updated: ${this.tempPickedLat.toFixed(6)}, ${this.tempPickedLng.toFixed(6)}`, 'success');
   },
 
   async saveLocation() {
@@ -282,28 +414,26 @@ const Admin = {
     };
 
     if (!payload.location_name || isNaN(payload.latitude) || isNaN(payload.longitude)) {
-      window.App.notify('Name and valid GPS Coordinates are required.', 'warning');
+      this.notify('Name and valid GPS Coordinates are required.', 'warning');
       return;
     }
 
     try {
-      window.App.setLoading(true, 'Saving location to database...');
+      this.setLoading(true, 'Saving location to database...');
       if (locId) {
         await API.updateLocation(locId, payload);
-        window.App.notify('Location updated successfully.', 'success');
+        this.notify('Location updated successfully.', 'success');
       } else {
         await API.createLocation(payload);
-        window.App.notify('Location created successfully.', 'success');
+        this.notify('Location created successfully.', 'success');
       }
 
-      window.App.closeModal('admin-location-modal');
+      this.closeModal('admin-location-modal');
       this.loadLocations();
-      // Reload map locations as well
-      window.App.loadInitialData();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     } finally {
-      window.App.setLoading(false);
+      this.setLoading(false);
     }
   },
 
@@ -311,36 +441,34 @@ const Admin = {
     if (!confirm('Are you sure you want to archive this location?')) return;
     try {
       await API.deleteLocation(locationId, false);
-      window.App.notify('Location archived.', 'info');
+      this.notify('Location archived.', 'info');
       this.loadLocations();
-      window.App.loadInitialData();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     }
   },
 
   async restoreLocation(locationId) {
     try {
       await API.updateLocation(locationId, { is_archived: 0 });
-      window.App.notify('Location restored to active.', 'success');
+      this.notify('Location restored to active.', 'success');
       this.loadLocations();
-      window.App.loadInitialData();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     }
   },
 
   // 3. Rooms Management
   async loadRooms() {
     try {
-      window.App.setLoading(true, 'Loading campus rooms...');
+      this.setLoading(true, 'Loading campus rooms...');
       const response = await API.getRooms();
       this.rooms = response.rooms || [];
       this.renderRoomsTable();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     } finally {
-      window.App.setLoading(false);
+      this.setLoading(false);
     }
   },
 
@@ -371,7 +499,12 @@ const Admin = {
     `).join('');
   },
 
-  openAddRoomModal() {
+  async openAddRoomModal() {
+    if (this.locations.length === 0) {
+      const locRes = await API.getLocations();
+      this.locations = locRes.locations || [];
+    }
+
     document.getElementById('admin-room-id').value = '';
     document.getElementById('admin-room-number').value = '';
     document.getElementById('admin-room-name').value = '';
@@ -389,7 +522,7 @@ const Admin = {
       select.appendChild(opt);
     });
 
-    window.App.openModal('admin-room-modal');
+    this.openModal('admin-room-modal');
   },
 
   async saveRoom() {
@@ -405,17 +538,17 @@ const Admin = {
     };
 
     if (!payload.location_id || !payload.room_number || !payload.room_name) {
-      window.App.notify('Location, Room Number, and Room Name are required.', 'warning');
+      this.notify('Location, Room Number, and Room Name are required.', 'warning');
       return;
     }
 
     try {
       await API.createRoom(payload);
-      window.App.notify('Room registered successfully.', 'success');
-      window.App.closeModal('admin-room-modal');
+      this.notify('Room registered successfully.', 'success');
+      this.closeModal('admin-room-modal');
       this.loadRooms();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     }
   },
 
@@ -423,24 +556,24 @@ const Admin = {
     if (!confirm('Are you sure you want to delete this room?')) return;
     try {
       await API.deleteRoom(roomId);
-      window.App.notify('Room deleted.', 'info');
+      this.notify('Room deleted.', 'info');
       this.loadRooms();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     }
   },
 
   // 4. Feedback Management
   async loadFeedback() {
     try {
-      window.App.setLoading(true, 'Loading user reports & feedback...');
+      this.setLoading(true, 'Loading user reports & feedback...');
       const response = await API.getFeedback();
       this.feedbackList = response.feedback || [];
       this.renderFeedbackTable();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     } finally {
-      window.App.setLoading(false);
+      this.setLoading(false);
     }
   },
 
@@ -482,7 +615,7 @@ const Admin = {
     document.getElementById('admin-fb-status').value = item.status;
     document.getElementById('admin-fb-response').value = item.admin_response || '';
 
-    window.App.openModal('admin-feedback-modal');
+    this.openModal('admin-feedback-modal');
   },
 
   async saveFeedbackResponse() {
@@ -494,25 +627,25 @@ const Admin = {
 
     try {
       await API.updateFeedback(fbId, payload);
-      window.App.notify('Feedback status & response updated.', 'success');
-      window.App.closeModal('admin-feedback-modal');
+      this.notify('Feedback status & response updated.', 'success');
+      this.closeModal('admin-feedback-modal');
       this.loadFeedback();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     }
   },
 
   // 5. Users Management
   async loadUsers() {
     try {
-      window.App.setLoading(true, 'Loading user accounts...');
+      this.setLoading(true, 'Loading user accounts...');
       const response = await API.getUsers();
       this.usersList = response.users || [];
       this.renderUsersTable();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
     } finally {
-      window.App.setLoading(false);
+      this.setLoading(false);
     }
   },
 
@@ -548,12 +681,51 @@ const Admin = {
   async changeUserRole(userId, newRole) {
     try {
       await API.updateUser(userId, { role: newRole });
-      window.App.notify('User role updated successfully.', 'success');
+      this.notify('User role updated successfully.', 'success');
       this.loadUsers();
     } catch (err) {
-      window.App.notify(err.message, 'error');
+      this.notify(err.message, 'error');
+    }
+  },
+
+  // Modals & Notifications
+  openModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  },
+
+  closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  },
+
+  notify(message, type = 'info') {
+    const container = document.getElementById('toast-notifications-box');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `<span style="font-weight: 800;">ℹ</span><span>${message}</span>`;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 300);
+    }, 4000);
+  },
+
+  setLoading(isLoading, text = 'Loading...') {
+    const loader = document.getElementById('global-loading-indicator');
+    const label = document.getElementById('loading-indicator-label');
+    if (loader) {
+      loader.style.display = isLoading ? 'flex' : 'none';
+      if (label && text) label.textContent = text;
     }
   }
 };
 
 window.Admin = Admin;
+
+document.addEventListener('DOMContentLoaded', () => {
+  Admin.init();
+});

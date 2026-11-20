@@ -23,7 +23,6 @@ const App = {
     Navigation.init();
     Directory.init();
     Feedback.init();
-    Admin.init();
 
     // Bind UI tabs & buttons
     this.bindEvents();
@@ -31,9 +30,9 @@ const App = {
     // Load initial data
     await this.loadInitialData();
 
-    // Check for direct tab in hash (e.g. #directory, #admin)
+    // Check for direct tab in hash (e.g. #directory, #feedback)
     const hash = window.location.hash.replace('#', '');
-    if (['map', 'directory', 'history', 'feedback', 'admin'].includes(hash)) {
+    if (['map', 'directory', 'history', 'feedback'].includes(hash)) {
       this.switchTab(hash);
     } else {
       this.switchTab('map');
@@ -61,14 +60,7 @@ const App = {
       });
     });
 
-    // Quick Role Demo Switcher
-    const roleSelect = document.getElementById('quick-role-select');
-    if (roleSelect) {
-      roleSelect.addEventListener('change', async (e) => {
-        const role = e.target.value;
-        await this.handleQuickRoleSwitch(role);
-      });
-    }
+    // Quick Role Demo Switcher - removed (admin-only feature moved to admin.php)
 
     // Auth Modal Forms
     const loginForm = document.getElementById('auth-login-form');
@@ -185,8 +177,6 @@ const App = {
       this.loadHistoryTab();
     } else if (tab === 'feedback') {
       Feedback.loadFeedbackTab();
-    } else if (tab === 'admin') {
-      Admin.loadDashboard();
     }
   },
 
@@ -320,38 +310,7 @@ const App = {
     this.notify(`Destination set to: ${name}`, 'info');
   },
 
-  // Role Switching & Auth Handling
-  async handleQuickRoleSwitch(role) {
-    const credentials = {
-      admin: { email: 'admin@cvsu.edu.ph', password: 'Admin@1234' },
-      faculty: { email: 'faculty@cvsu.edu.ph', password: 'Faculty@1234' },
-      student: { email: 'student@cvsu.edu.ph', password: 'Student@1234' }
-    };
-
-    if (role === 'guest') {
-      API.clearAuth();
-      this.updateUserUI();
-      this.notify('Switched to Guest / Campus Visitor mode.', 'info');
-      if (this.currentTab === 'admin') this.switchTab('map');
-      return;
-    }
-
-    const creds = credentials[role];
-    if (creds) {
-      try {
-        this.setLoading(true, `Switching to ${role.toUpperCase()} account...`);
-        await API.login(creds.email, creds.password);
-        this.updateUserUI();
-        this.notify(`Authenticated as ${role.toUpperCase()} (${API.currentUser.full_name})`, 'success');
-        if (this.currentTab === 'admin') Admin.loadDashboard();
-      } catch (err) {
-        this.notify(err.message, 'error');
-      } finally {
-        this.setLoading(false);
-      }
-    }
-  },
-
+  // Role Switching & Auth Handling - simplified (no admin role switching on user page)
   async handleManualLogin() {
     const email = document.getElementById('auth-login-email').value.trim();
     const pass = document.getElementById('auth-login-pass').value;
@@ -362,7 +321,6 @@ const App = {
       this.updateUserUI();
       this.closeModal('auth-modal');
       this.notify(`Welcome, ${API.currentUser.full_name}!`, 'success');
-      if (this.currentTab === 'admin') Admin.loadDashboard();
     } catch (err) {
       this.notify(err.message, 'error');
     } finally {
@@ -392,7 +350,6 @@ const App = {
 
   updateUserUI() {
     const badge = document.getElementById('header-user-display');
-    const roleSelect = document.getElementById('quick-role-select');
 
     if (!badge) return;
 
@@ -401,13 +358,11 @@ const App = {
         <span class="role-pill ${API.currentUser.role}">${API.currentUser.role}</span>
         <span style="font-weight: 600;">${API.currentUser.full_name.split(' ')[0]}</span>
       `;
-      if (roleSelect) roleSelect.value = API.currentUser.role;
     } else {
       badge.innerHTML = `
         <span class="role-pill guest">Visitor</span>
         <span>Guest</span>
       `;
-      if (roleSelect) roleSelect.value = 'guest';
     }
   },
 
