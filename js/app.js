@@ -349,7 +349,9 @@ const App = {
   },
 
   updateUserUI() {
-    const badge = document.getElementById('header-user-display');
+    const badge     = document.getElementById('header-user-display');
+    const btnLogin  = document.getElementById('btn-user-login');
+    const btnLogout = document.getElementById('btn-user-logout');
 
     if (!badge) return;
 
@@ -358,12 +360,23 @@ const App = {
         <span class="role-pill ${API.currentUser.role}">${API.currentUser.role}</span>
         <span style="font-weight: 600;">${API.currentUser.full_name.split(' ')[0]}</span>
       `;
+      if (btnLogin)  btnLogin.style.display  = 'none';
+      if (btnLogout) btnLogout.style.display  = 'inline-flex';
     } else {
       badge.innerHTML = `
         <span class="role-pill guest">Visitor</span>
         <span>Guest</span>
       `;
+      if (btnLogin)  btnLogin.style.display  = 'inline-flex';
+      if (btnLogout) btnLogout.style.display  = 'none';
     }
+  },
+
+  handleLogout() {
+    API.clearAuth(); // clears cvsu_auth_token + cvsu_current_user
+    localStorage.removeItem('campus_nav_token');
+    localStorage.removeItem('campus_nav_user');
+    window.location.href = 'login.php';
   },
 
   // Navigation History Tab

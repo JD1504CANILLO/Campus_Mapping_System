@@ -54,13 +54,18 @@ CampusDB::getConnection();
       <div class="header-user-section">
         <div id="live-clock" style="font-size: 0.82rem; font-family: monospace; color: var(--gold-500); font-weight: 700;"></div>
 
-        <!-- Admin Portal Link -->
-        <a href="admin.php" class="btn btn-secondary btn-sm" style="text-decoration: none; font-size: 0.78rem;" title="Go to Admin Portal">⚙️ Admin Portal</a>
+        <!-- Link to Admin Portal -->
+        <a href="admin.php" class="btn btn-secondary btn-sm" style="text-decoration: none; font-size: 0.78rem;" title="Admin Portal">⚙️ Admin</a>
 
-        <div id="header-user-display" class="user-badge" onclick="App.openModal('auth-modal')" style="cursor: pointer;" title="Click to Sign in or view profile">
+        <!-- User Badge: shows name if logged in, login link if not -->
+        <div id="header-user-display" class="user-badge" style="cursor: pointer;" title="Account">
           <span class="role-pill guest">Visitor</span>
           <span>Guest</span>
         </div>
+
+        <!-- Logout/Login button -->
+        <button id="btn-user-logout" onclick="App.handleLogout()" class="btn btn-secondary btn-sm" style="display:none; font-size:0.78rem;">🚪 Logout</button>
+        <a id="btn-user-login" href="login.php" class="btn btn-gold btn-sm" style="text-decoration:none; font-size:0.78rem; background: var(--gold-500); color: var(--slate-900); font-weight:700;">Sign In</a>
       </div>
     </div>
   </header>

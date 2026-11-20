@@ -46,13 +46,14 @@ const Admin = {
       });
     }
 
-    // Logout Button
+    // Logout Button — redirect to login.php
     const logoutBtn = document.getElementById('btn-admin-logout');
     if (logoutBtn) {
       logoutBtn.addEventListener('click', () => {
-        API.clearAuth();
-        this.notify('Logged out from administrative console.', 'info');
-        this.checkAuthStatus();
+        API.clearAuth(); // clears cvsu_auth_token + cvsu_current_user
+        localStorage.removeItem('campus_nav_token');
+        localStorage.removeItem('campus_nav_user');
+        window.location.href = 'login.php';
       });
     }
 
@@ -104,20 +105,25 @@ const Admin = {
     const userBadge = document.getElementById('admin-user-badge');
     const userName = document.getElementById('admin-user-name');
 
+    let user = API.currentUser;
     if (API.token) {
       try {
-        const user = await API.getMe();
-        if (user && ['admin', 'faculty'].includes(user.role)) {
-          if (loginScreen) loginScreen.style.display = 'none';
-          if (dashboardScreen) dashboardScreen.style.display = 'block';
-          if (userBadge) {
-            userBadge.style.display = 'flex';
-            if (userName) userName.textContent = user.full_name;
-          }
-          this.switchSubtab(this.currentSubtab);
-          return;
-        }
-      } catch {}
+        const verifiedUser = await API.getMe();
+        if (verifiedUser) user = verifiedUser;
+      } catch (e) {
+        console.warn('API.getMe() error:', e);
+      }
+    }
+
+    if (user && ['admin', 'faculty'].includes(user.role)) {
+      if (loginScreen) loginScreen.style.display = 'none';
+      if (dashboardScreen) dashboardScreen.style.display = 'block';
+      if (userBadge) {
+        userBadge.style.display = 'flex';
+        if (userName) userName.textContent = user.full_name;
+      }
+      this.switchSubtab(this.currentSubtab);
+      return;
     }
 
     // Not authenticated as Admin
