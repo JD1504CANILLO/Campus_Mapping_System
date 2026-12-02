@@ -16,7 +16,7 @@ CampusDB::getConnection();
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   
   <!-- System Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css?v=20261120-logoutconfirm1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261203-admin-location-scroll1" />
   <style>
     .admin-login-wrapper {
       min-height: 80vh;
