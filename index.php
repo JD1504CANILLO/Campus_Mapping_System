@@ -19,7 +19,7 @@ CampusDB::getConnection();
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   
   <!-- System Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css?v=20261120-logoutconfirm1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261202-save-right1" />
 </head>
 <body>
 
@@ -43,7 +43,7 @@ CampusDB::getConnection();
           <span>🏢</span> <span>Campus Directory</span>
         </button>
         <button class="nav-tab-btn" data-tab="history">
-          <span>🕒</span> <span>My Trips</span>
+          <span>🕒</span> <span>My Trips</span> <span id="my-trips-count" class="nav-notification-count" aria-label="Unread saved trips" style="display:none;">0</span>
         </button>
         <button class="nav-tab-btn" data-tab="feedback">
           <span>📝</span> <span>Reports & Feedback</span>
@@ -120,6 +120,14 @@ CampusDB::getConnection();
                 </select>
               </div>
 
+              <div class="route-input-group">
+                <label for="route-travel-mode">Travel Mode:</label>
+                <select id="route-travel-mode" class="select-control">
+                  <option value="driving">🚗 Driving</option>
+                  <option value="walking">🚶 Walking</option>
+                </select>
+              </div>
+
               <div style="display: flex; gap: 8px;">
                 <button id="btn-find-route" class="btn btn-primary btn-block">
                   <span>🧭</span> Calculate Route
@@ -150,7 +158,7 @@ CampusDB::getConnection();
                   <ul id="route-steps-container" class="route-steps-list"></ul>
                 </div>
 
-                <div style="display: flex; gap: 8px;">
+                <div class="route-result-actions">
                   <button id="btn-save-trip" class="btn btn-secondary btn-sm" title="Save to My Trips">
                     💾 Save
                   </button>
@@ -396,6 +404,21 @@ CampusDB::getConnection();
     </div>
   </div>
 
+  <!-- Save Trip Confirmation Modal -->
+  <div id="save-trip-confirm-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="save-trip-confirm-title">
+    <div class="modal-card confirm-modal-card logout-confirm-card">
+      <div class="modal-body">
+        <div class="confirm-icon-box confirm-icon-info" aria-hidden="true">💾</div>
+        <h3 id="save-trip-confirm-title">Save this trip?</h3>
+        <p>Add this route to My Trips?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="App.closeModal('save-trip-confirm-modal')">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-save-trip">Yes, Save Trip</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Global Loading Indicator -->
   <div id="global-loading-indicator" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 5000; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
     <div style="background: white; padding: 20px 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 14px;">
@@ -417,10 +440,10 @@ CampusDB::getConnection();
   <script src="js/api.js"></script>
   <script src="js/map.js?v=20261120-noroutedots2"></script>
   <script src="js/gps.js?v=20261120-gpskeepzoom1"></script>
-  <script src="js/navigation.js?v=20261120-clearbutton1"></script>
+  <script src="js/navigation.js?v=20261202-travelmode1"></script>
   <script src="js/directory.js"></script>
   <script src="js/feedback.js"></script>
-  <script src="js/app.js?v=20261120-hidegpswarning1"></script>
+  <script src="js/app.js?v=20261202-tripcount1"></script>
 
 </body>
 </html>

@@ -35,6 +35,11 @@ const Navigation = {
     if (saveTripBtn) {
       saveTripBtn.addEventListener('click', () => this.saveTripToHistory());
     }
+
+    const confirmSaveTripBtn = document.getElementById('btn-confirm-save-trip');
+    if (confirmSaveTripBtn) {
+      confirmSaveTripBtn.addEventListener('click', () => this.confirmSaveTrip());
+    }
   },
 
   setStart(id, name, lat, lng) {
@@ -127,18 +132,22 @@ const Navigation = {
     }
 
     payload.end_location_id = Number(endVal);
+    const travelMode = document.getElementById('route-travel-mode')?.value || 'driving';
 
     try {
-      window.App.setLoading(true, 'Finding the best road route...');
+      window.App.setLoading(true, `Finding the best ${travelMode} route...`);
       let response;
       const startLocation = startVal === 'gps'
         ? { location_name: 'My Current Location (GPS)', latitude: GPS.currentLat, longitude: GPS.currentLng }
         : window.App.locations.find(location => String(location.location_id) === String(startVal));
       const endLocation = window.App.locations.find(location => String(location.location_id) === String(endVal));
       if (startLocation && endLocation) {
-        response = await this.requestOpenStreetMapRoadRoute(startLocation, endLocation);
+        response = await this.requestOpenStreetMapRoute(startLocation, endLocation, travelMode);
       }
-      if (!response) response = await API.calculateRoute(payload);
+      if (!response) {
+        response = await API.calculateRoute({ ...payload, travel_mode: travelMode });
+        if (response.route && travelMode === 'walking') response.route.travel_mode = 'Walking';
+      }
 
       if (!response.success || !response.route) {
         throw new Error(response.error || 'Unable to calculate route.');
@@ -152,7 +161,7 @@ const Navigation = {
       this.renderRouteResult(response.route);
       CampusMap.drawRoute(response.route.coordinates);
 
-      window.App.notify(`Road route found: ${response.route.distance}m (${response.route.estimated_time} min driving).`, 'success');
+      window.App.notify(`${response.route.travel_mode || travelMode} route found: ${response.route.distance}m (${response.route.estimated_time} min).`, 'success');
     } catch (err) {
       window.App.notify(err.message, 'error');
     } finally {
@@ -160,19 +169,20 @@ const Navigation = {
     }
   },
 
-  async requestOpenStreetMapRoadRoute(start, end) {
+  async requestOpenStreetMapRoute(start, end, travelMode = 'driving') {
     const waitMs = Math.max(0, 1000 - (Date.now() - this.lastExternalRouteRequestAt));
     if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
     this.lastExternalRouteRequestAt = Date.now();
 
     const coordinates = `${Number(start.longitude)},${Number(start.latitude)};${Number(end.longitude)},${Number(end.latitude)}`;
-    const url = `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=true`;
+    const profile = travelMode === 'walking' ? 'routed-foot/route/v1/foot' : 'routed-car/route/v1/driving';
+    const url = `https://routing.openstreetmap.de/${profile}/${coordinates}?overview=full&geometries=geojson&steps=true`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
 
     try {
       const response = await fetch(url, { signal: controller.signal, mode: 'cors' });
-      if (!response.ok) throw new Error(`Road route service returned ${response.status}.`);
+      if (!response.ok) throw new Error(`Route service returned ${response.status}.`);
       const data = await response.json();
       const route = data.routes?.[0];
       const line = route?.geometry?.coordinates;
@@ -204,15 +214,15 @@ const Navigation = {
           end_name: end.location_name,
           distance: Math.round(route.distance),
           estimated_time: Math.max(1, Math.ceil(route.duration / 60)),
-          instructions: instructions.length ? instructions : [`Drive to ${end.location_name}.`],
+          instructions: instructions.length ? instructions : [`${travelMode === 'walking' ? 'Walk' : 'Drive'} to ${end.location_name}.`],
           coordinates: line.map(([lng, lat]) => [lat, lng]),
-          travel_mode: 'Driving',
-          routing_source: 'OpenStreetMap road routing'
+          travel_mode: travelMode === 'walking' ? 'Walking' : 'Driving',
+          routing_source: 'OpenStreetMap routing'
         }
       };
     } catch (error) {
-      console.warn('OSM road route unavailable:', error);
-      throw new Error('A mapped road route is unavailable for these locations. Please try again or choose another destination.');
+      console.warn('OSM route unavailable:', error);
+      throw new Error(`A mapped ${travelMode} route is unavailable for these locations. Please try again or choose another destination.`);
     } finally {
       clearTimeout(timeout);
     }
@@ -298,29 +308,61 @@ const Navigation = {
       () => {
         if (progressLabel) progressLabel.textContent = 'Arrived at Destination!';
         window.App.notify(`You have arrived at ${this.currentRoute.end_name}!`, 'success');
-        this.saveTripToHistory();
+        this.recordTripToHistory();
       }
     );
   },
 
   async saveTripToHistory() {
-    if (!this.currentRoute) return;
+    if (!this.currentRoute) {
+      window.App.notify('Please find a route first.', 'warning');
+      return;
+    }
 
+    window.App.openModal('save-trip-confirm-modal');
+  },
+
+  async recordTripToHistory() {
+    if (!this.currentRoute) return;
     try {
       const endSelect = document.getElementById('route-end-select');
       const destId = endSelect ? Number(endSelect.value) : null;
       if (!destId) return;
-
       await API.recordHistory({
         destination_id: destId,
         start_name: this.currentRoute.start_name,
         distance: this.currentRoute.distance,
         walking_time: this.currentRoute.estimated_time
       });
-
-      console.log('Trip logged into history.');
+      console.log('Completed trip logged into history.');
     } catch (err) {
-      console.warn('Could not save trip to history:', err);
+      console.warn('Could not save completed trip to history:', err);
+    }
+  },
+
+  async confirmSaveTrip() {
+    if (!this.currentRoute) return;
+
+    try {
+      const endSelect = document.getElementById('route-end-select');
+      const destId = endSelect ? Number(endSelect.value) : null;
+      if (!destId) {
+        window.App.notify('Please select a destination before saving.', 'warning');
+        return;
+      }
+
+      const response = await API.recordHistory({
+        destination_id: destId,
+        start_name: this.currentRoute.start_name,
+        distance: this.currentRoute.distance,
+        walking_time: this.currentRoute.estimated_time
+      });
+
+      window.App.closeModal('save-trip-confirm-modal');
+      window.App.addUnreadTrip(response.history_id);
+      window.App.notify('Trip saved to My Trips.', 'success');
+    } catch (err) {
+      window.App.notify(err.message || 'Could not save trip to My Trips.', 'error');
     }
   }
 };

@@ -4,12 +4,15 @@ const App = {
   currentTab: 'map',
   locations: [],
   categories: [],
+  unreadTripIds: [],
 
   async init() {
     console.log('Starting CvSU Silang Campus Navigation & Information System...');
 
     // Live Header Clock
     this.startClock();
+    this.loadUnreadTrips();
+    this.updateMyTripsCount();
 
     // Check existing auth
     if (API.token) {
@@ -209,6 +212,7 @@ const App = {
     } else if (tab === 'directory') {
       Directory.loadDirectory();
     } else if (tab === 'history') {
+      this.clearUnreadTrips();
       this.loadHistoryTab();
     } else if (tab === 'feedback') {
       Feedback.loadFeedbackTab();
@@ -473,6 +477,38 @@ const App = {
     } finally {
       this.setLoading(false);
     }
+  },
+
+  loadUnreadTrips() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cvsu_unread_trip_ids') || '[]');
+      this.unreadTripIds = Array.isArray(saved) ? saved : [];
+    } catch (_) {
+      this.unreadTripIds = [];
+    }
+  },
+
+  updateMyTripsCount() {
+    const badge = document.getElementById('my-trips-count');
+    if (!badge) return;
+    const count = this.unreadTripIds.length;
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.style.display = count ? 'inline-flex' : 'none';
+    badge.setAttribute('aria-label', `${count} unread saved ${count === 1 ? 'trip' : 'trips'}`);
+  },
+
+  addUnreadTrip(historyId) {
+    if (!historyId) return;
+    const id = String(historyId);
+    if (!this.unreadTripIds.includes(id)) this.unreadTripIds.push(id);
+    localStorage.setItem('cvsu_unread_trip_ids', JSON.stringify(this.unreadTripIds));
+    this.updateMyTripsCount();
+  },
+
+  clearUnreadTrips() {
+    this.unreadTripIds = [];
+    localStorage.removeItem('cvsu_unread_trip_ids');
+    this.updateMyTripsCount();
   },
 
   repeatTrip(destId, destName, destLat, destLng) {

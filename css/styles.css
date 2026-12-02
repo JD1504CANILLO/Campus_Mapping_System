@@ -148,6 +148,21 @@ body {
   transition: all 0.2s ease;
 }
 
+.nav-notification-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f97316;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .nav-tab-btn:hover {
   color: white;
   background: rgba(255, 255, 255, 0.1);
@@ -537,6 +552,13 @@ body {
   background: var(--primary-50);
   padding: 10px 14px;
   border-radius: var(--radius-md);
+}
+
+.route-result-actions {
+  display: flex !important;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
 }
 
 .route-stat-item {

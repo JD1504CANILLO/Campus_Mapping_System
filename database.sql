@@ -192,16 +192,16 @@ INSERT INTO `campus_locations` (`location_id`, `category_id`, `location_name`, `
 
 -- Insert Primary Images
 INSERT INTO `building_images` (`location_id`, `image_url`, `caption`, `is_primary`) VALUES
-(1, 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=800&q=80', 'Main Gate Entrance', 1),
-(2, 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=800&q=80', 'Main Administration Building', 1),
-(3, 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=800&q=80', 'Academic Building 1', 1),
-(4, 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80', 'Academic Building 2', 1),
-(5, 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80', 'Academic Building 3 Tech Hub', 1),
-(6, 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=800&q=80', 'University Library', 1),
-(7, 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=800&q=80', 'Multi-Purpose Gymnasium', 1),
-(8, 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80', 'Student Activity Center', 1),
-(9, 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80', 'Science & Technology Labs', 1),
-(10, 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=800&q=80', 'Eco-Park & Plaza', 1);
+(1, 'images/gate1.png', 'CvSU Silang Campus Main Gate', 1),
+(2, 'images/admin.png', 'Main Administration Building', 1),
+(3, 'images/building1.png', 'Academic Building 1 (Teacher Education & Arts)', 1),
+(4, 'images/building2.png', 'Academic Building 2 (Social Sciences & Psychology)', 1),
+(5, 'images/building3.png', 'Academic Building 3 (IT & Computer Studies)', 1),
+(6, 'images/lib-1.png', 'University Library & Learning Commons', 1),
+(7, 'images/gym.png', 'CvSU Multi-Purpose Gymnasium', 1),
+(8, 'images/canteen.png', 'Student Activity Center & Canteen', 1),
+(9, 'images/laboratory.png', 'Science & Technology Laboratories', 1),
+(10, 'images/park-1.png', 'CvSU Students Eco-Park & Plaza', 1);
 
 -- Insert Rooms
 INSERT INTO `campus_rooms` (`location_id`, `room_number`, `room_name`, `floor_level`, `room_type`, `department`, `description`) VALUES
